@@ -15,7 +15,16 @@ func _ready() -> void:
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta: float) -> void:
-	pass
+	queue_redraw()
+	
+	for i in 4:
+		var lane = notes[i]
+		while not lane.is_empty():
+			var note = lane[0]
+			if note <$Conductor.beat - 	0.5:
+				lane.pop_front()
+			else:
+				break
 
 
 func _draw() -> void:
@@ -38,3 +47,23 @@ func _draw() -> void:
 			var end = Vector2(100 * (i+1) + 200, y)
 			draw_line(start, end, Color.WHITE, 5)
 			
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("1"):
+		_handle_lane_press(0)
+	elif event.is_action_pressed("2"):
+		_handle_lane_press(1)
+	elif event.is_action_pressed("3"):
+		_handle_lane_press(2)
+	elif event.is_action_pressed("4"):
+		_handle_lane_press(3)
+
+func _handle_lane_press(lane: int) -> void:
+	var lane_notes = notes[lane]
+	if lane_notes.is_empty():
+		return
+	
+	
+	var note = lane_notes[0]
+	
+	if abs($Conductor.beat - note) < 0.5:
+		lane_notes.pop_front()
