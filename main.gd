@@ -50,6 +50,10 @@ var bpm := 120.0
 var px_per_beat := 100.0
 var finished := false
 var overlay: CanvasLayer = null
+var hit_sound: AudioStreamPlayer
+var resuming := false
+var countdown_text := ""
+var miss_sound: AudioStreamPlayer
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -69,6 +73,10 @@ func _ready() -> void:
 	for lane in notes:
 		total_notes += lane.size()
 		
+	hit_sound = _make_sfx("res://hit.wav")
+	miss_sound = _make_sfx("res://miss.wav")
+	
+	
 	$Conductor.play()
 
 
@@ -92,6 +100,14 @@ func _process(delta: float) -> void:
 	if not finished and judged >= total_notes:
 		_finish()
 
+func _make_sfx(path: String) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.stream = load(path)
+	p.volume_db = -6.0
+	add_child(p)
+	return p
+
+
 func _register(tier: String, lane: int) -> void:
 	var j: Dictionary = JUDGEMENTS[tier]
 	counts[tier] += 1
@@ -105,6 +121,7 @@ func _register(tier: String, lane: int) -> void:
 		combo += 1
 		max_combo = maxi(max_combo, combo)
 		flash[lane] = 1.0
+		hit_sound.play()
 	
 	var multiplier := 1.0 + mini(combo, 40) * 0.025
 	score += int(j.points * multiplier)
@@ -182,7 +199,8 @@ func _draw() -> void:
 			if y < -40 or y > 760:
 				continue
 			_draw_piece(i, y)
-	
+	if countdown_text != "":
+		draw_string(font, Vector2(LEFT_X, 360),countdown_text, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 120, Color.WHITE)
 	if judgement_timer > 0.0 and last_judgement !="":
 		var jc: Color = JUDGEMENTS[last_judgement].color
 		jc.a = clampf(judgement_timer / 0.3, 0.0, 1.0)
@@ -228,6 +246,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_handle_lane_press(3)
 	
 func _toggle_pause() -> void:
+	if resuming:
+		return
 	if get_tree().paused:
 		_resume()
 	else:
@@ -240,7 +260,16 @@ func _toggle_pause() -> void:
 		])
 		
 func _resume() -> void:
+	if resuming:
+		return
+	resuming = true
 	_close_overlay()
+	for n in [3, 2, 1]:
+		countdown_text = str(n)
+		queue_redraw()
+		await get_tree().create_timer(0.7).timeout
+	countdown_text = ""
+	resuming = false
 	$Conductor.stream_paused = false
 	get_tree().paused = false
 
