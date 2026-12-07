@@ -44,29 +44,97 @@ var notes = [
 	[],
 	[]
 ]
-
+var total_notes := 0
+var judged := 0
+var bpm := 120.0
+var px_per_beat := 100.0
+var finished := false
+var overlay: CanvasLayer = null
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	for beat in range(4, 200, 1):
-		notes[randi() % 4].append(beat)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	$Conductor.process_mode = Node.PROCESS_MODE_PAUSABLE
+	
+	var lvl: Dictionary = Game.level()
+	bpm = lvl.bpm
+	px_per_beat = lvl.px_per_beat
+	
+	var stream = load(lvl.audio)
+	$Conductor.stream = stream
+	$Conductor.bpm = bpm
+	
+	var end_beat: float = stream.get_length() * bpm / 60.0 - 4.0
+	notes = Game.generate_notes(lvl, end_beat)
+	for lane in notes:
+		total_notes += lane.size()
+		
+	$Conductor.play()
 
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
+		
 	queue_redraw()
+	judgement_timer = maxf(judgement_timer - delta, 0.0)
 	
+	var miss_beats := BAD_WINDOW * bpm / 60.0
 	for i in 4:
 		flash[i] = max(flash[i] - delta * 4.0, 0.0)
 		
 		var lane = notes[i]
-		while not lane.is_empty():
-			var note = lane[0]
-			if note <$Conductor.beat - 	0.5:
+		while not lane.is_empty() and lane [0] < $Conductor.beat - miss_beats:
 				lane.pop_front()
-				combo = 0
-			else:
-				break
+				_register("MISS", i)
+				
+	if not finished and judged >= total_notes:
+		_finish()
+
+func _register(tier: String, lane: int) -> void:
+	var j: Dictionary = JUDGEMENTS[tier]
+	counts[tier] += 1
+	judged += 1
+	last_judgement = tier
+	judgement_timer = 0.6
+	
+	if tier == "MISS" or tier == "BAD":
+		combo = 0
+	else:
+		combo += 1
+		max_combo = maxi(max_combo, combo)
+		flash[lane] = 1.0
+	
+	var multiplier := 1.0 + mini(combo, 40) * 0.025
+	score += int(j.points * multiplier)
+	
+func _accuracy() -> float:
+	if total_notes == 0:
+		return 0.0
+	var sum := 0.0
+	for tier in counts:
+		sum += float(counts[tier]) * JUDGEMENTS[tier].acc
+	return sum / total_notes * 100.0
+		
+func _accuracy_so_far() -> float:
+	if judged == 0:
+		return 100.0
+	var sum := 0.0
+	for tier in counts:
+		sum += float(counts[tier]) * JUDGEMENTS[tier].acc
+	return sum / judged * 100.0
+		
+func _rank(acc: float) -> String:
+		if acc >= 95.0:
+			return "S"
+		elif acc >= 90.0:
+			return "A"
+		elif acc >= 80.0:
+			return "B"
+		elif acc >= 70.0:
+			return "C"
+		return "D"
 
 func _draw_piece(lane: int, y: float) -> void:
 	var cells = SHAPES[lane]
@@ -89,6 +157,7 @@ func _draw_piece(lane: int, y: float) -> void:
 
 func _draw() -> void:
 	var font = ThemeDB.fallback_font
+	var right_x = LEFT_X + LANE_W * 4
 	
 	draw_rect(Rect2(0, 0, 1280, 720), Color.DARK_BLUE)
 	
@@ -109,18 +178,46 @@ func _draw() -> void:
 	
 	for i in 4:
 		for note in notes[i]:
-			var y = JUDGE_Y + 100 * ($Conductor.beat - note)
+			var y = JUDGE_Y + px_per_beat * ($Conductor.beat - note)
 			if y < -40 or y > 760:
 				continue
 			_draw_piece(i, y)
-	draw_string(font, Vector2(0,280), "SCORE", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, Color(1, 1, 1, 0.6))
-	draw_string(font, Vector2(0,340), str(score), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color.WHITE)
 	
-	var right_x = LEFT_X + LANE_W * 4
-	if combo > 1:
-		draw_string(font,Vector2(right_x, 280), "COMBO", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, Color(1, 1, 1, 0.6))
-		draw_string(font, Vector2(right_x, 340), str(combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color("ffd166"))
+	if judgement_timer > 0.0 and last_judgement !="":
+		var jc: Color = JUDGEMENTS[last_judgement].color
+		jc.a = clampf(judgement_timer / 0.3, 0.0, 1.0)
+		draw_string(font, Vector2(LEFT_X, 480), last_judgement, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 44, jc)
+		
+	var white_dim = Color(1, 1, 1, 0.6)
+	draw_string(font, Vector2(0, 80), Game.level().name, HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 36, Color("ffd166"))
+	draw_string(font, Vector2(0, 240), "SCORE", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, white_dim)
+	draw_string(font, Vector2(0, 305), str(score), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64,Color.WHITE)
+	draw_string(font, Vector2(0, 370), "Combo: " + str(combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 32, Color("ffd166"))
+	draw_string(font, Vector2(0, 410), "Max Combo: " + str(max_combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 26, white_dim)
+	draw_string(font, Vector2(0, 690), "ESC - pause", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 20, Color(1, 1, 1, 0.4))
+	
+	draw_string(font, Vector2(right_x, 240), "ACCURACY", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, white_dim)
+	draw_string(font, Vector2(right_x, 305), "%.1f%%" % _accuracy_so_far(), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color.WHITE)
+	var line_y := 370
+	for tier in ["PERFECT", "GOOD", "BAD", "MISS"]:
+		draw_string(font, Vector2(right_x, line_y), "%s %d" % [tier, counts[tier]], HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 26, JUDGEMENTS[tier].color)
+		line_y += 36
+	#draw_string(font, Vector2(0,280), "SCORE", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, Color(1, 1, 1, 0.6))
+	#draw_string(font, Vector2(0,340), str(score), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color.WHITE)
+	
+	#var right_x = LEFT_X + LANE_W * 4 
+	#if combo > 1:
+		#draw_string(font,Vector2(right_x, 280), "COMBO", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, Color(1, 1, 1, 0.6))
+		#draw_string(font, Vector2(right_x, 340), str(combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color("ffd166"))
 func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		if not finished:
+			_toggle_pause()
+		return
+		
+	if get_tree().paused or finished:
+		return
+		
 	if event.is_action_pressed("1"):
 		_handle_lane_press(0)
 	elif event.is_action_pressed("2"):
@@ -129,16 +226,102 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_handle_lane_press(2)
 	elif event.is_action_pressed("4"):
 		_handle_lane_press(3)
+	
+func _toggle_pause() -> void:
+	if get_tree().paused:
+		_resume()
+	else:
+		get_tree().paused = true
+		$Conductor.stream_paused = true
+		_show_overlay("PAUSED", "", [
+			["Resume", _resume],
+			["Restart", _restart],
+			["Quit to menu", _quit_to_menu],
+		])
+		
+func _resume() -> void:
+	_close_overlay()
+	$Conductor.stream_paused = false
+	get_tree().paused = false
+
+func _restart() -> void:
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+func _quit_to_menu() -> void:
+	Game.goto("res://menu.tscn")
+
+func _go_levels() -> void:
+	Game.goto("res://level_select.tscn")
+
+func _finish() -> void:
+	finished = true
+	await get_tree().create_timer(1.2).timeout
+	
+	var acc := _accuracy()
+	var new_best: bool = score > Game.best.get(Game.current, 0)
+	if new_best:
+		Game.best[Game.current] = score
+	var body := "Score: %d%s\nAccuracy: %.1f%% Rank: %\nMAX combo: %d\nPerfect %d Good %d Bad %d Miss %d" % [
+		score, "  (NEW BEST!)" if new_best else "",
+		acc, _rank(acc),
+		max_combo,
+		counts.PERFECT, counts.GOOD, counts.BAD, counts.MISS,
+	]
+	_show_overlay("LEVEL COMPLETE", body, [
+		["Retry", _restart],
+		["Level select", _go_levels],
+		["Main menu", _quit_to_menu],
+	])
+
+func _show_overlay(title: String, body: String, buttons: Array) -> void:
+	_close_overlay()
+	overlay = CanvasLayer.new()
+	overlay.layer = 10
+	add_child(overlay)
+	
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.7)
+	overlay.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	center.add_child(box)
+	box.add_child(Game.make_label(title, 56, Color.WHITE))
+	if body != "":
+		box.add_child(Game.make_label(body, 26, Color(1, 1, 1, 0.85)))
+	
+	var first: Button = null
+	for b in buttons:
+		var btn :=Game.make_button(b[0], b[1])
+		box.add_child(btn)
+		if first == null:
+			first = btn
+	first.grab_focus()
+
+func _close_overlay() -> void:
+	if overlay !=null:
+		overlay.queue_free()
+		overlay = null
 
 func _handle_lane_press(lane: int) -> void:
 	var lane_notes = notes[lane]
 	if lane_notes.is_empty():
 		return
 	
-	
-	var note = lane_notes[0]
-	if abs($Conductor.beat - note) < 0.5:
-		lane_notes.pop_front()
-		score += 1
-		combo += 1
-		flash[lane] = 1.0
+	var diff := absf($Conductor.beat - lane_notes[0]) * 60.0 / bpm
+	if diff > BAD_WINDOW:
+		return
+		
+	lane_notes.pop_front()
+	if diff <= PERFECT_WINDOW:
+		_register("PERFECT", lane)
+	elif diff <= GOOD_WINDOWS:
+		_register("GOOD", lane)
+	else:
+		_register("BAD", lane)
