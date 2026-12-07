@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://cvuo6amxil0ya"]
+
+[ext_resource type="Script" uid="uid://b1f8yxknj2ltx" path="res://level_select.gd" id="1_il3u1"]
+
+[node name="LevelSelect" type="Control" unique_id=849454109]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_il3u1")

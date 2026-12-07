@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="The prettiest boy I've ever seen"
-run/main_scene="uid://byoygr5dsll4g"
+run/main_scene="uid://cmm0aqbhkp0du"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 

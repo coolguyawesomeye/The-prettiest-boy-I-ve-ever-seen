@@ -262,7 +262,7 @@ func _finish() -> void:
 	var new_best: bool = score > Game.best.get(Game.current, 0)
 	if new_best:
 		Game.best[Game.current] = score
-	var body := "Score: %d%s\nAccuracy: %.1f%% Rank: %\nMAX combo: %d\nPerfect %d Good %d Bad %d Miss %d" % [
+	var body := "Score: %d%s\nAccuracy: %.1f%% Rank: %s\nMAX combo: %d\nPerfect %d Good %d Bad %d Miss %d" % [
 		score, "  (NEW BEST!)" if new_best else "",
 		acc, _rank(acc),
 		max_combo,
