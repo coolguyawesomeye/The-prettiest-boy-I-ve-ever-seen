@@ -29,6 +29,23 @@ var levels := [
 var current := 0
 var best := {}
 
+const SAVE_PATH := "user://scores.cfg"
+
+func _ready() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return
+	for i in levels.size():
+		var v = cfg.get_value("best", levels[i].name, 0)
+		if v > 0:
+			best[i] = v
+
+
+func save_best() -> void:
+	var cfg := ConfigFile.new()
+	for i in best:
+		cfg.set_value("best", levels[i].name, best[i])
+	cfg.save(SAVE_PATH)
 func level() -> Dictionary:
 	return levels[current]
 

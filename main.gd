@@ -52,6 +52,7 @@ var finished := false
 var overlay: CanvasLayer = null
 var hit_sound: AudioStreamPlayer
 var resuming := false
+var effects := []
 var countdown_text := ""
 var miss_sound: AudioStreamPlayer
 
@@ -88,6 +89,10 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	judgement_timer = maxf(judgement_timer - delta, 0.0)
 	
+	for e in effects:
+		e["t"] += delta
+	effects =effects.filter(func(e): return e["t"] < 0.3)
+	
 	var miss_beats := BAD_WINDOW * bpm / 60.0
 	for i in 4:
 		flash[i] = max(flash[i] - delta * 4.0, 0.0)
@@ -103,7 +108,7 @@ func _process(delta: float) -> void:
 func _make_sfx(path: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = load(path)
-	p.volume_db = -6.0
+	p.volume_db = 6.0
 	add_child(p)
 	return p
 
@@ -122,6 +127,7 @@ func _register(tier: String, lane: int) -> void:
 		max_combo = maxi(max_combo, combo)
 		flash[lane] = 1.0
 		hit_sound.play()
+		effects.append({"lane": lane, "t": 0.0})
 	
 	var multiplier := 1.0 + mini(combo, 40) * 0.025
 	score += int(j.points * multiplier)
@@ -199,6 +205,12 @@ func _draw() -> void:
 			if y < -40 or y > 760:
 				continue
 			_draw_piece(i, y)
+	for e in effects:
+		var p: float = e["t"] / 0.3
+		var c: Color = LANE_COLORS[e["lane"]]
+		c.a = 1.0 - p
+		var center := Vector2(LEFT_X + LANE_W * e["lane"] +LANE_W / 2.0, JUDGE_Y)
+		draw_arc(center, 15.0 + 40.0 * p, 0.0, TAU, 32, c, 4.0)
 	if countdown_text != "":
 		draw_string(font, Vector2(LEFT_X, 360),countdown_text, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 120, Color.WHITE)
 	if judgement_timer > 0.0 and last_judgement !="":
@@ -289,8 +301,10 @@ func _finish() -> void:
 	
 	var acc := _accuracy()
 	var new_best: bool = score > Game.best.get(Game.current, 0)
+	
 	if new_best:
 		Game.best[Game.current] = score
+		Game.save_best()
 	var body := "Score: %d%s\nAccuracy: %.1f%% Rank: %s\nMAX combo: %d\nPerfect %d Good %d Bad %d Miss %d" % [
 		score, "  (NEW BEST!)" if new_best else "",
 		acc, _rank(acc),
