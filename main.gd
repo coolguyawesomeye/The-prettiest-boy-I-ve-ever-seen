@@ -1,5 +1,10 @@
 extends Node2D
 
+const LEFT_X := 440
+const LANE_W := 100
+const JUDGE_Y := 620
+const CELL := 22
+
 var score := 0
 var combo := 0
 var flash := [0.0, 0.0, 0.0, 0.0]
@@ -9,6 +14,13 @@ const LANE_COLORS = [
 	Color("ffd166"),
 	Color("06d6a0"),
 	Color("4cc9f0"),
+]
+
+const SHAPES = [
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
+	[Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)],
+	[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)],
 ]
 
 var notes = [
@@ -21,7 +33,7 @@ var notes = [
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	for beat in range(4, 200, 2):
+	for beat in range(4, 200, 1):
 		notes[randi() % 4].append(beat)
 
 
@@ -41,6 +53,24 @@ func _process(delta: float) -> void:
 			else:
 				break
 
+func _draw_piece(lane: int, y: float) -> void:
+	var cells = SHAPES[lane]
+	
+	var w = 0
+	var h = 0
+	for c in cells:
+		w = max(w, c.x + 1)
+		h = max(h, c.y + 1)
+		
+	var origin = Vector2(
+		LEFT_X + LANE_W * lane + LANE_W / 2.0 - w * CELL / 2.0,
+		y - h * CELL / 2.0
+	)
+	
+	for c in cells:
+		var r = Rect2(origin + Vector2(c) * CELL, Vector2(CELL, CELL)).grow(-1)
+		draw_rect(r, LANE_COLORS[lane])
+		draw_rect(r, Color.WHITE, false, 2)
 
 func _draw() -> void:
 	var font = ThemeDB.fallback_font
@@ -48,35 +78,33 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color.DARK_BLUE)
 	
 	for i in 4:
-		var x = 100 * i + 200
-		draw_rect(Rect2(x, 0, 100, 720), Color(0, 0, 0, 0.35))
+		var x = LEFT_X + LANE_W * i
+		draw_rect(Rect2(x, 0, LANE_W, 720), Color(0, 0, 0, 0.35))
 		var glow = LANE_COLORS[i]
 		glow.a = flash[i] * 0.4
-		draw_rect(Rect2(x, 0, 100, 620), glow)
+		draw_rect(Rect2(x, 0, LANE_W, JUDGE_Y), glow)
 		
 		
 	for i in 5:
-		var start = Vector2(100 * i + 200, 0)
-		var end = Vector2(100 * i + 200, 720)
-		draw_line(start, end, Color.WHITE)
+		var x = LEFT_X + LANE_W * i
+		draw_line(Vector2(x, 0), Vector2(x, 720), Color.WHITE)
 		if i < 4:
-			var label_pos = Vector2(100 * (i+0.5) + 200, 620 + 30)
-			draw_string(font, label_pos, str(i+1), HORIZONTAL_ALIGNMENT_CENTER, -1, 32, LANE_COLORS[i])
-	var judge_start = Vector2(200,620)
-	var judge_end = Vector2(100 * 4 + 200, 620)
-	draw_line(judge_start, judge_end, Color.WHITE)
+			draw_string(font, Vector2(x, JUDGE_Y + 50), str(i+1), HORIZONTAL_ALIGNMENT_CENTER, LANE_W, 32, LANE_COLORS[i])
+	draw_line(Vector2(LEFT_X, JUDGE_Y), Vector2(LEFT_X + LANE_W * 4, JUDGE_Y), Color.WHITE, 3)
+	
 	for i in 4:
 		for note in notes[i]:
-			var y = 620 + 100 * ($Conductor.beat - note)
-			if y < -20 or y > 740:
+			var y = JUDGE_Y + 100 * ($Conductor.beat - note)
+			if y < -40 or y > 760:
 				continue
-			var rect = Rect2(100 * i + 206, y - 12, 18, 24)
-			draw_rect(rect, LANE_COLORS[i])
-			draw_rect(rect, Color.WHITE, false, 2)
-		draw_string(font, Vector2(60,60), "Score: " + str(score), HORIZONTAL_ALIGNMENT_LEFT, -1, 36)
-	if combo > 1:
-		draw_string(font, Vector2(200,300), str(combo) + " combo", HORIZONTAL_ALIGNMENT_CENTER, 400, 40, Color("ffd166"))
+			_draw_piece(i, y)
+	draw_string(font, Vector2(0,280), "SCORE", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, Color(1, 1, 1, 0.6))
+	draw_string(font, Vector2(0,340), str(score), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color.WHITE)
 	
+	var right_x = LEFT_X + LANE_W * 4
+	if combo > 1:
+		draw_string(font,Vector2(right_x, 280), "COMBO", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, Color(1, 1, 1, 0.6))
+		draw_string(font, Vector2(right_x, 340), str(combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color("ffd166"))
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("1"):
 		_handle_lane_press(0)
