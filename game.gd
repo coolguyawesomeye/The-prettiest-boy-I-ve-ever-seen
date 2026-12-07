@@ -1,0 +1,89 @@
+extends Node
+
+const SONG :="res://16-Bit Beat Em All _Clement Panchout.wav"
+
+var levels := [
+	{
+		"name": "Easy",
+		"desc": "A note every 2 beats",
+		"audio": SONG, "bpm": 162.0,
+		"start":4.0, "step": 2.0, "density": 1.0,
+		"px_per_beat": 100.0, "rng_seed": 1,
+	},
+	{
+		"name": "Normal",
+		"desc": "A note every beat",
+		"audio": SONG, "bpm": 162.0,
+		"start": 4.0, "step": 1.0, "density": 0.9,
+		"px_per_beat": 120.0, "rng_seed": 2,
+	},
+	{
+		"name": "Hard",
+		"desc": "Notes on the Half beat",
+		"audio": SONG, "bpm": 162.0,
+		"start": 4.0, "step": 0.5, "density": 0.8,
+		"px_per_beat": 150.0, "rng_seed": 3,
+	}
+]
+
+var current := 0
+var best := {}
+
+func level() -> Dictionary:
+	return levels[current]
+
+func start_level(index: int) -> void:
+	current = index
+	goto("res://main.tscn")
+
+func goto(path: String) -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file(path)
+
+func generate_notes(lvl: Dictionary, end_beat: float) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = lvl.rng_seed
+	var lanes = [[], [], [], []]
+	var last_lane := -1
+	var beat: float = lvl.start
+	while beat < end_beat:
+		if rng.randf() < lvl.density:
+			var lane := rng.randi() % 4
+			if lane == last_lane:
+				lane = (lane + 1 + rng.randi() % 3) % 4
+			lanes[lane].append(beat)
+			last_lane = lane
+		beat += lvl.step
+	return lanes
+
+func make_label(text: String, font_size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+func make_button(text: String, callback: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(360, 56)
+	b.add_theme_font_size_override("font_size", 26)
+	b.pressed.connect(callback)
+	return b
+
+func make_screen(parent: Control, title: String, title_size: int = 56) -> VBoxContainer:
+	var bg := ColorRect.new()
+	bg.color = Color.DARK_BLUE
+	parent.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	
+	var center := CenterContainer.new()
+	parent.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	
+	var box := VBoxContainer.new()
+	box.add_theme_color_override("separation", 16)
+	center.add_child(box)
+	box.add_child(make_label(title, title_size, Color.WHITE))
+	return box

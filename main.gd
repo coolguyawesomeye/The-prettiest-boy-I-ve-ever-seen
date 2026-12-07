@@ -5,9 +5,24 @@ const LANE_W := 100
 const JUDGE_Y := 620
 const CELL := 22
 
+const PERFECT_WINDOW := 0.07
+const GOOD_WINDOWS := 0.12
+const BAD_WINDOW := 0.18
+
+const JUDGEMENTS = {
+	"PERFECT": {"points": 300, "acc": 1.0, "color": Color("4cc9f0")},
+	"GOOD": {"points": 200, "acc": 0.7, "color": Color("06d6a0")},
+	"BAD": {"points": 50, "acc": 0.3, "color": Color("ff9f1c")},
+	"MISS": {"points": 0, "acc": 0.0, "color": Color("ff4d6d")}
+}
+
 var score := 0
 var combo := 0
+var max_combo := 0
 var flash := [0.0, 0.0, 0.0, 0.0]
+var counts := {"PERFECT": 0, "GOOD": 0, "BAD": 0, "MISS": 0}
+var last_judgement := ""
+var judgement_timer := 0.0
 
 const LANE_COLORS = [
 	Color("ff4d6d"),
