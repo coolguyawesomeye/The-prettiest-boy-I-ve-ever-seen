@@ -28,6 +28,7 @@ var levels := [
 
 var current := 0
 var best := {}
+var stars := {}
 var volume := 1.0
 var offset_ms := 0
 
@@ -46,6 +47,9 @@ func _ready() -> void:
 		var v = cfg.get_value("best", levels[i].name, 0)
 		if v > 0:
 			best[i] = v
+		var s = cfg.get_value("stars", levels[i].name, 0)
+		if s > 0:
+			stars[i] = s
 	volume = cfg.get_value("settings", "volume", 1.0)
 	offset_ms = cfg.get_value("settings", "offset_ms", 0)
 	apply_volume()
@@ -55,6 +59,8 @@ func save_best() -> void:
 	var cfg := ConfigFile.new()
 	for i in best:
 		cfg.set_value("best", levels[i].name, best[i])
+	for i in stars:
+		cfg.set_value("stars", levels[i].name, stars[i])
 	cfg.save(SAVE_PATH)
 	
 func save_settings() -> void:
@@ -137,3 +143,6 @@ func make_screen(parent: Control, title: String, title_size: int = 56) -> VBoxCo
 	center.add_child(box)
 	box.add_child(make_label(title, title_size, Color.WHITE))
 	return box
+
+func star_text(n: int) -> String:
+	return "★".repeat(n) + "☆".repeat(3 - n)

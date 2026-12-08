@@ -12,7 +12,7 @@ func _ready() -> void:
 		var lvl:Dictionary = Game.levels[i]
 		var text := "%s - %s" % [lvl.name, lvl.desc]
 		if Game.best.has(i):
-			text += "    (Best: %d)" % Game.best[i]
+			text += "    (Best: %d %s)" % [Game.best[i], Game.star_text(Game.stars.get(i, 0))]
 		var btn := Game.make_button(text, Game.start_level.bind(i))
 		btn.custom_minimum_size.x = 640
 		box.add_child(btn)

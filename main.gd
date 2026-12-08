@@ -29,6 +29,8 @@ var counts := {"PERFECT": 0, "GOOD": 0, "BAD": 0, "MISS": 0}
 var last_judgement := ""
 var judgement_timer := 0.0
 var health := MAX_HEALTH
+var pulse := 0.0
+var pulse_combo := 0
 
 const LANE_COLORS = [
 	Color("ff4d6d"),
@@ -96,6 +98,7 @@ func _process(delta: float) -> void:
 		
 	queue_redraw()
 	judgement_timer = maxf(judgement_timer - delta, 0.0)
+	pulse = maxf(pulse - delta * 2.0, 0.0)
 	
 	for e in effects:
 		e["t"] += delta
@@ -140,6 +143,9 @@ func _register(tier: String, lane: int) -> void:
 	else:
 		combo += 1
 		max_combo = maxi(max_combo, combo)
+		if combo % 10 == 0:
+			pulse = 1.0
+			pulse_combo = combo
 		flash[lane] = 1.0
 		hit_sound.play()
 		effects.append({"lane": lane, "t": 0.0})
@@ -201,13 +207,14 @@ func _draw() -> void:
 	var font = ThemeDB.fallback_font
 	var right_x = LEFT_X + LANE_W * 4
 	
-	draw_rect(Rect2(0, 0, 1280, 720), Color.DARK_BLUE)
+	var heat := clampf(combo / 50.0, 0.0, 1.0)
+	draw_rect(Rect2(0, 0, 1280, 720), Color.DARK_BLUE.lerp(Color("3a1c9e"), heat))
 	
 	for i in 4:
 		var x = LEFT_X + LANE_W * i
 		draw_rect(Rect2(x, 0, LANE_W, 720), Color(0, 0, 0, 0.35))
 		var glow = LANE_COLORS[i]
-		glow.a = flash[i] * 0.4
+		glow.a = flash[i] * 0.4 + heat * 0.12
 		draw_rect(Rect2(x, 0, LANE_W, JUDGE_Y), glow)
 		
 		
@@ -229,6 +236,10 @@ func _draw() -> void:
 		c.a = 1.0 - p
 		var center := Vector2(LEFT_X + LANE_W * e["lane"] +LANE_W / 2.0, JUDGE_Y)
 		draw_arc(center, 15.0 + 40.0 * p, 0.0, TAU, 32, c, 4.0)
+		
+	if pulse > 0.0:
+		draw_rect(Rect2(LEFT_X, 0, LANE_W * 4, JUDGE_Y), Color(1, 1, 1, pulse * 0.12))
+		draw_string(font, Vector2(LEFT_X, 300), "%d COMBO!" % pulse_combo, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 40, Color(1, 0.82, 0.4, pulse))
 	if countdown_text != "":
 		draw_string(font, Vector2(LEFT_X, 360),countdown_text, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 120, Color.WHITE)
 	if judgement_timer > 0.0 and last_judgement !="":
@@ -254,7 +265,7 @@ func _draw() -> void:
 	draw_rect(Rect2(70, 485, 300, 22), Color(0, 0, 0, 0.5))
 	draw_rect(Rect2(70, 485, 300 * hp, 22), hp_color)
 	draw_rect(Rect2(70, 485, 300, 22), Color.WHITE, false, 2)
-	draw_string(font, Vector2(0, 690), "ESC - pause", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 20, Color(1, 1, 1, 0.4))
+	draw_string(font, Vector2(0, 690), "ESC - pause    R - restart", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 20, Color(1, 1, 1, 0.4))
 	
 	draw_string(font, Vector2(right_x, 240), "ACCURACY", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, white_dim)
 	draw_string(font, Vector2(right_x, 305), "%.1f%%" % _accuracy_so_far(), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color.WHITE)
@@ -270,6 +281,10 @@ func _draw() -> void:
 		#draw_string(font,Vector2(right_x, 280), "COMBO", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, Color(1, 1, 1, 0.6))
 		#draw_string(font, Vector2(right_x, 340), str(combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color("ffd166"))
 func _unhandled_key_input(event: InputEvent) -> void:
+	if event.pressed and not event.echo and event.keycode == KEY_R:
+		_restart()
+		return
+		
 	if event.is_action_pressed("ui_cancel"):
 		if not finished:
 			_toggle_pause()
@@ -331,13 +346,19 @@ func _finish() -> void:
 	
 	var acc := _accuracy()
 	var new_best: bool = score > Game.best.get(Game.current, 0)
+	var earned := _stars(acc)
+	var new_stars: bool = earned > Game.stars.get(Game.current, 0)
 	
 	if new_best:
 		Game.best[Game.current] = score
+	if new_stars:
+		Game.stars[Game.current] = earned
+	if new_best or new_stars:
 		Game.save_best()
-	var body := "Score: %d%s\nAccuracy: %.1f%% Rank: %s\nMAX combo: %d\nPerfect %d Good %d Bad %d Miss %d" % [
+	var body := "Score: %d%s\nAccuracy: %.1f%% Rank: %s\nStars: %s\nMAX combo: %d\nPerfect %d Good %d Bad %d Miss %d" % [
 		score, "  (NEW BEST!)" if new_best else "",
 		acc, _rank(acc),
+		Game.star_text(earned),
 		max_combo,
 		counts.PERFECT, counts.GOOD, counts.BAD, counts.MISS,
 	]
@@ -513,6 +534,16 @@ func _on_pause_volume(value: float, label: Label) -> void:
 	Game.apply_volume()
 	Game.save_settings()
 	label.text = "Volume: %d%%" % int(value * 100)
+	
+
+func _stars(acc: float) -> int:
+	if acc >= 95.0:
+		return 3
+	elif acc >=90.0:
+		return 2
+	elif acc >= 70.0:
+		return 1
+	return 0
 #	var y := y_head
 #	while y >= y_tail:
 #		_draw_piece(lane, y)
