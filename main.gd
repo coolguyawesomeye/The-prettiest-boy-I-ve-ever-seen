@@ -7,17 +7,18 @@ const CELL := 22
 const HOLD_BEATS := 0.5
 const HOLD_SLACK := 0.25
 const HOLD_POINTS := 100
+const MAX_HEALTH := 100.0
 
 const PERFECT_WINDOW := 0.07
 const GOOD_WINDOWS := 0.12
 const BAD_WINDOW := 0.18
 
 const JUDGEMENTS = {
-	"PERFECT": {"points": 300, "acc": 1.0, "color": Color("4cc9f0")},
-	"GOOD": {"points": 200, "acc": 0.7, "color": Color("06d6a0")},
-	"BAD": {"points": 50, "acc": 0.3, "color": Color("ff9f1c")},
-	"MISS": {"points": 0, "acc": 0.0, "color": Color("ff4d6d")},
-	"DROPPED": {"points": 0, "acc": 0.0, "color": Color("ff4d6d")},
+	"PERFECT": {"points": 300, "acc": 1.0, "health": 2.0, "color": Color("4cc9f0")},
+	"GOOD": {"points": 200, "acc": 0.7, "health": 1.0, "color": Color("06d6a0")},
+	"BAD": {"points": 50, "acc": 0.3, "health": -5.0, "color": Color("ff9f1c")},
+	"MISS": {"points": 0, "acc": 0.0, "health": -8.0, "color": Color("ff4d6d")},
+	"DROPPED": {"points": 0, "acc": 0.0, "health": -8.0, "color": Color("ff4d6d")},
 }
 
 var score := 0
@@ -27,6 +28,7 @@ var flash := [0.0, 0.0, 0.0, 0.0]
 var counts := {"PERFECT": 0, "GOOD": 0, "BAD": 0, "MISS": 0}
 var last_judgement := ""
 var judgement_timer := 0.0
+var health := MAX_HEALTH
 
 const LANE_COLORS = [
 	Color("ff4d6d"),
@@ -144,6 +146,7 @@ func _register(tier: String, lane: int) -> void:
 	
 	var multiplier := 1.0 + mini(combo, 40) * 0.025
 	score += int(j.points * multiplier)
+	_change_health(j.health)
 	
 func _accuracy() -> float:
 	if total_notes == 0:
@@ -241,6 +244,16 @@ func _draw() -> void:
 	draw_string(font, Vector2(0, 305), str(score), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64,Color.WHITE)
 	draw_string(font, Vector2(0, 370), "Combo: " + str(combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 32, Color("ffd166"))
 	draw_string(font, Vector2(0, 410), "Max Combo: " + str(max_combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 26, white_dim)
+	var hp := health / MAX_HEALTH
+	var hp_color := Color("06d6a0")
+	if hp < 0.5:
+		hp_color = Color("ffd166")
+	if hp < 0.25:
+		hp_color = Color("ff4d6d")
+	draw_string(font, Vector2(0,470), "HEALTH", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 22, white_dim)
+	draw_rect(Rect2(70, 485, 300, 22), Color(0, 0, 0, 0.5))
+	draw_rect(Rect2(70, 485, 300 * hp, 22), hp_color)
+	draw_rect(Rect2(70, 485, 300, 22), Color.WHITE, false, 2)
 	draw_string(font, Vector2(0, 690), "ESC - pause", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 20, Color(1, 1, 1, 0.4))
 	
 	draw_string(font, Vector2(right_x, 240), "ACCURACY", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, white_dim)
@@ -286,7 +299,7 @@ func _toggle_pause() -> void:
 			["Resume", _resume],
 			["Restart", _restart],
 			["Quit to menu", _quit_to_menu],
-		])
+		], true)
 		
 func _resume() -> void:
 	if resuming:
@@ -334,7 +347,7 @@ func _finish() -> void:
 		["Main menu", _quit_to_menu],
 	])
 
-func _show_overlay(title: String, body: String, buttons: Array) -> void:
+func _show_overlay(title: String, body: String, buttons: Array, with_volume: bool = false) -> void:
 	_close_overlay()
 	overlay = CanvasLayer.new()
 	overlay.layer = 10
@@ -355,6 +368,18 @@ func _show_overlay(title: String, body: String, buttons: Array) -> void:
 	box.add_child(Game.make_label(title, 56, Color.WHITE))
 	if body != "":
 		box.add_child(Game.make_label(body, 26, Color(1, 1, 1, 0.85)))
+		
+	if with_volume:
+		var vol_label := Game.make_label("Volume: %d%%" % int(Game.volume * 100), 24,Color.WHITE)
+		box.add_child(vol_label)
+		var slider := HSlider.new()
+		slider.min_value = 0.0
+		slider.max_value = 1.0
+		slider.step = 0.05
+		slider.value = Game.volume
+		slider.custom_minimum_size = Vector2(360, 30)
+		slider.value_changed.connect(_on_pause_volume.bind(vol_label))
+		box.add_child(slider)
 	
 	var first: Button = null
 	for b in buttons:
@@ -422,6 +447,7 @@ func _complete_hold(i: int) -> void:
 	score += int(note.len * HOLD_POINTS)
 	effects.append({"lane": i, "t": 0.0})
 	hit_sound.play()
+	_change_health(2.0)
 	
 func _drop_hold(i: int) -> void:
 	ghosts.append({"lane": i, "note": notes[i].pop_front()})
@@ -430,6 +456,7 @@ func _drop_hold(i: int) -> void:
 	last_judgement = "DROPPED"
 	judgement_timer = 0.6
 	miss_sound.play()
+	_change_health(-8.0)
 
 func _draw_note(lane: int, note: Dictionary, ghost: bool = false) -> void:
 	var beat: float = $Conductor.beat
@@ -463,7 +490,29 @@ func _draw_note(lane: int, note: Dictionary, ghost: bool = false) -> void:
 		if y < -40 or y > 760:
 			continue
 		_draw_piece(lane, y, dim)
-	
+		
+func _change_health(amount: float) -> void:
+	if finished:
+		return
+	health = clampf(health + amount, 0.0, MAX_HEALTH)
+	if health <= 0.0:
+		_fail()
+		
+func _fail() -> void:
+	finished = true
+	$Conductor.stop()
+	var pct := int(100.0 * judged / maxi(total_notes, 1))
+	_show_overlay("FAILED", "Score: %d\nYou made it %d%% of the way through" % [score, pct], [
+		["Retry", _restart],
+		["Level select", _go_levels],
+		["Main menu", _quit_to_menu],
+	])
+
+func _on_pause_volume(value: float, label: Label) -> void:
+	Game.volume = value
+	Game.apply_volume()
+	Game.save_settings()
+	label.text = "Volume: %d%%" % int(value * 100)
 #	var y := y_head
 #	while y >= y_tail:
 #		_draw_piece(lane, y)
