@@ -8,4 +8,3 @@ script = ExtResource("1_h2yge")
 
 [node name="Conductor" type="AudioStreamPlayer" parent="." unique_id=2054269844]
 script = ExtResource("2_h2yge")
-bpm = 162

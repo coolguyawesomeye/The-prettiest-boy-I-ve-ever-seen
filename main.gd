@@ -4,6 +4,9 @@ const LEFT_X := 440
 const LANE_W := 100
 const JUDGE_Y := 620
 const CELL := 22
+const HOLD_BEATS := 0.5
+const HOLD_SLACK := 0.25
+const HOLD_POINTS := 100
 
 const PERFECT_WINDOW := 0.07
 const GOOD_WINDOWS := 0.12
@@ -13,7 +16,8 @@ const JUDGEMENTS = {
 	"PERFECT": {"points": 300, "acc": 1.0, "color": Color("4cc9f0")},
 	"GOOD": {"points": 200, "acc": 0.7, "color": Color("06d6a0")},
 	"BAD": {"points": 50, "acc": 0.3, "color": Color("ff9f1c")},
-	"MISS": {"points": 0, "acc": 0.0, "color": Color("ff4d6d")}
+	"MISS": {"points": 0, "acc": 0.0, "color": Color("ff4d6d")},
+	"DROPPED": {"points": 0, "acc": 0.0, "color": Color("ff4d6d")},
 }
 
 var score := 0
@@ -53,6 +57,8 @@ var overlay: CanvasLayer = null
 var hit_sound: AudioStreamPlayer
 var resuming := false
 var effects := []
+var ghosts := []
+var timing_text := ""
 var countdown_text := ""
 var miss_sound: AudioStreamPlayer
 
@@ -93,16 +99,22 @@ func _process(delta: float) -> void:
 		e["t"] += delta
 	effects =effects.filter(func(e): return e["t"] < 0.3)
 	
+	ghosts = ghosts.filter(func(g): return g["note"].beat + g["note"].len >= $Conductor.beat)
+	
 	var miss_beats := BAD_WINDOW * bpm / 60.0
 	for i in 4:
 		flash[i] = max(flash[i] - delta * 4.0, 0.0)
 		
 		var lane = notes[i]
-		while not lane.is_empty() and lane [0] < $Conductor.beat - miss_beats:
-				lane.pop_front()
-				_register("MISS", i)
+		_update_hold(i)
+		while not lane.is_empty() and lane[0].state == "wait" and lane[0].beat < $Conductor.beat - miss_beats:
+			var n = lane.pop_front()
+			timing_text = ""
+			_register("MISS", i)
+			if n.len > 0.0:
+				ghosts.append({"lane": i, "note": n})
 				
-	if not finished and judged >= total_notes:
+	if not finished and (notes.all(func(l): return l.is_empty()) or not $Conductor.playing):
 		_finish()
 
 func _make_sfx(path: String) -> AudioStreamPlayer:
@@ -122,6 +134,7 @@ func _register(tier: String, lane: int) -> void:
 	
 	if tier == "MISS" or tier == "BAD":
 		combo = 0
+		miss_sound.play()
 	else:
 		combo += 1
 		max_combo = maxi(max_combo, combo)
@@ -159,8 +172,11 @@ func _rank(acc: float) -> String:
 			return "C"
 		return "D"
 
-func _draw_piece(lane: int, y: float) -> void:
+func _draw_piece(lane: int, y: float, dim: bool = false) -> void:
 	var cells = SHAPES[lane]
+	var color: Color = LANE_COLORS[lane]
+	if dim:
+		color = color.darkened(0.6)
 	
 	var w = 0
 	var h = 0
@@ -175,7 +191,7 @@ func _draw_piece(lane: int, y: float) -> void:
 	
 	for c in cells:
 		var r = Rect2(origin + Vector2(c) * CELL, Vector2(CELL, CELL)).grow(-1)
-		draw_rect(r, LANE_COLORS[lane])
+		draw_rect(r, color)
 		draw_rect(r, Color.WHITE, false, 2)
 
 func _draw() -> void:
@@ -201,10 +217,9 @@ func _draw() -> void:
 	
 	for i in 4:
 		for note in notes[i]:
-			var y = JUDGE_Y + px_per_beat * ($Conductor.beat - note)
-			if y < -40 or y > 760:
-				continue
-			_draw_piece(i, y)
+			_draw_note(i, note)
+	for g in ghosts:
+			_draw_note(g["lane"], g["note"], true)
 	for e in effects:
 		var p: float = e["t"] / 0.3
 		var c: Color = LANE_COLORS[e["lane"]]
@@ -217,6 +232,8 @@ func _draw() -> void:
 		var jc: Color = JUDGEMENTS[last_judgement].color
 		jc.a = clampf(judgement_timer / 0.3, 0.0, 1.0)
 		draw_string(font, Vector2(LEFT_X, 480), last_judgement, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 44, jc)
+		if timing_text != "":
+			draw_string(font, Vector2(LEFT_X, 515), timing_text, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 24, Color(1, 1, 1, jc.a))
 		
 	var white_dim = Color(1, 1, 1, 0.6)
 	draw_string(font, Vector2(0, 80), Game.level().name, HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 36, Color("ffd166"))
@@ -357,14 +374,97 @@ func _handle_lane_press(lane: int) -> void:
 	if lane_notes.is_empty():
 		return
 	
-	var diff := absf($Conductor.beat - lane_notes[0]) * 60.0 / bpm
+	var note = lane_notes[0]
+	if note.state != "wait":
+		return
+	
+	var error_sec: float = ($Conductor.beat - note.beat) * 60.0 / bpm
+	var diff := absf(error_sec)
 	if diff > BAD_WINDOW:
 		return
+	
+	timing_text = ""
+	if diff > PERFECT_WINDOW:
+		timing_text = "LATE" if error_sec > 0.0 else "EARLY"
 		
-	lane_notes.pop_front()
+	if note.len > 0.0:
+		note.state = "held"
+	else:
+		lane_notes.pop_front()
+		
 	if diff <= PERFECT_WINDOW:
 		_register("PERFECT", lane)
 	elif diff <= GOOD_WINDOWS:
 		_register("GOOD", lane)
 	else:
 		_register("BAD", lane)
+
+func _update_hold (i: int) -> void:
+	var lane = notes[i]
+	if lane.is_empty() or lane[0].state != "held":
+		return
+		
+	var note = lane[0]
+	var end_beat: float = note.beat + note.len
+	var now: float = $Conductor.beat
+	flash[i] = 1.0
+	
+	if now >= end_beat:
+		_complete_hold(i)
+	elif not Input.is_action_pressed(str(i+1)):
+		if now >= end_beat - HOLD_SLACK:
+			_complete_hold(i)
+		else:
+			_drop_hold(i)
+
+func _complete_hold(i: int) -> void:
+	var note = notes[i].pop_front()
+	score += int(note.len * HOLD_POINTS)
+	effects.append({"lane": i, "t": 0.0})
+	hit_sound.play()
+	
+func _drop_hold(i: int) -> void:
+	ghosts.append({"lane": i, "note": notes[i].pop_front()})
+	combo = 0
+	timing_text = ""
+	last_judgement = "DROPPED"
+	judgement_timer = 0.6
+	miss_sound.play()
+
+func _draw_note(lane: int, note: Dictionary, ghost: bool = false) -> void:
+	var beat: float = $Conductor.beat
+	var state: String = note.state
+	var held := state == "held"
+	var dim := ghost
+	#var head_beat: float = maxf(note.beat, beat) if held else note.beat
+	var y_head: float = JUDGE_Y + px_per_beat * (beat - note.beat)
+	var y_tail: float = JUDGE_Y + px_per_beat * (beat - (note.beat + note.len))
+	
+	if y_tail > 760 or y_head < -40:
+		return
+	
+	if note.len <= 0.0:
+		_draw_piece(lane, y_head)
+		return
+	
+	var bar_color: Color = LANE_COLORS[lane]
+	bar_color.a = 0.7 if held else 0.3
+	if dim:
+		bar_color.a = 0.12
+	var y_bottom: float = minf(y_head, JUDGE_Y) if held else y_head
+	if y_bottom > y_tail:
+		draw_rect(Rect2(LEFT_X + LANE_W * lane + 30, y_tail, LANE_W - 60, y_bottom - y_tail), bar_color)
+	
+	var pieces := int(round(note.len / HOLD_BEATS))
+	for k in pieces + 1:
+		var y: float = JUDGE_Y + px_per_beat * (beat - (note.beat + k * HOLD_BEATS))
+		if held and y > JUDGE_Y:
+			continue
+		if y < -40 or y > 760:
+			continue
+		_draw_piece(lane, y, dim)
+	
+#	var y := y_head
+#	while y >= y_tail:
+#		_draw_piece(lane, y)
+#		y -= HOLD_BEATS

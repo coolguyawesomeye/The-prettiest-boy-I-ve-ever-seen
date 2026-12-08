@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://bh6cfm8f32cbb"]
+
+[ext_resource type="Script" uid="uid://bc513ua2rs5ep" path="res://settings.gd" id="1_x2hje"]
+
+[node name="Settings" type="Control" unique_id=511631139]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_x2hje")

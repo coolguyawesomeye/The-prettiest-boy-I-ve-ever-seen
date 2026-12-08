@@ -8,28 +8,35 @@ var levels := [
 		"desc": "A note every 2 beats",
 		"audio": SONG, "bpm": 162.0,
 		"start":4.0, "step": 2.0, "density": 1.0,
-		"px_per_beat": 100.0, "rng_seed": 1,
+		"px_per_beat": 100.0, "rng_seed": 10, "hold_chance": 0.2,
 	},
 	{
 		"name": "Normal",
 		"desc": "A note every beat",
 		"audio": SONG, "bpm": 162.0,
 		"start": 4.0, "step": 1.0, "density": 0.9,
-		"px_per_beat": 120.0, "rng_seed": 2,
+		"px_per_beat": 120.0, "rng_seed": 2, "hold_chance": 0.2,
 	},
 	{
 		"name": "Hard",
 		"desc": "Notes on the Half beat",
 		"audio": SONG, "bpm": 162.0,
 		"start": 4.0, "step": 0.5, "density": 0.8,
-		"px_per_beat": 150.0, "rng_seed": 3,
+		"px_per_beat": 150.0, "rng_seed": 3, "hold_chance": 0.25
 	}
 ]
 
 var current := 0
 var best := {}
+var volume := 1.0
+var offset_ms := 0
 
 const SAVE_PATH := "user://scores.cfg"
+
+func _load_cfg() -> ConfigFile:
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE_PATH)
+	return cfg
 
 func _ready() -> void:
 	var cfg := ConfigFile.new()
@@ -39,6 +46,9 @@ func _ready() -> void:
 		var v = cfg.get_value("best", levels[i].name, 0)
 		if v > 0:
 			best[i] = v
+	volume = cfg.get_value("settings", "volume", 1.0)
+	offset_ms = cfg.get_value("settings", "offset_ms", 0)
+	apply_volume()
 
 
 func save_best() -> void:
@@ -46,6 +56,15 @@ func save_best() -> void:
 	for i in best:
 		cfg.set_value("best", levels[i].name, best[i])
 	cfg.save(SAVE_PATH)
+	
+func save_settings() -> void:
+	var cfg := _load_cfg()
+	cfg.set_value("settings", "volume", volume)
+	cfg.set_value("settings", "offset_ms", offset_ms)
+	cfg.save(SAVE_PATH)
+
+func apply_volume() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.001)))
 func level() -> Dictionary:
 	return levels[current]
 
@@ -61,6 +80,7 @@ func generate_notes(lvl: Dictionary, end_beat: float) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = lvl.rng_seed
 	var lanes = [[], [], [], []]
+	var free_at :=[0.0, 0.0, 0.0, 0.0]
 	var last_lane := -1
 	var beat: float = lvl.start
 	while beat < end_beat:
@@ -68,8 +88,21 @@ func generate_notes(lvl: Dictionary, end_beat: float) -> Array:
 			var lane := rng.randi() % 4
 			if lane == last_lane:
 				lane = (lane + 1 + rng.randi() % 3) % 4
-			lanes[lane].append(beat)
-			last_lane = lane
+			
+			var tries := 0
+			while free_at[lane] > beat and tries < 4:
+				lane = (lane + 1) % 4
+				tries += 1
+				
+			if free_at[lane] <= beat:
+				var length := 0.0
+				if rng.randf() < lvl.get("hold_chance", 0.0):
+					length = [1.0, 1.5, 2.0][rng.randi() % 3]
+					if beat + length > end_beat:
+						length = 0.0
+				lanes[lane].append({"beat": beat, "len": length, "state": "wait"})
+				free_at[lane] = beat + length + 0.5
+				last_lane = lane
 		beat += lvl.step
 	return lanes
 

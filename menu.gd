@@ -13,10 +13,11 @@ func _ready() -> void:
 	
 	var play := Game.make_button("Play", func(): Game.goto("res://level_select.tscn"))
 	box.add_child(play)
+	box.add_child(Game.make_button("Settings", func(): Game.goto("res://settings.tscn")))
 	box.add_child(Game.make_button("Quit", func(): get_tree().quit()))
 	play.grab_focus()
 
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	pass
