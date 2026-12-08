@@ -23,12 +23,27 @@ var levels := [
 		"audio": SONG, "bpm": 162.0,
 		"start": 4.0, "step": 0.5, "density": 0.8,
 		"px_per_beat": 150.0, "rng_seed": 3, "hold_chance": 0.25
-	}
+	},
+	{
+		"name": "Demo Chart",
+		"desc": "Hand-made chart",
+		"audio": SONG, "bpm": 162.0,
+		"px_per_beat": 120.0,
+		"chart": "res://charts/demo.json",
+	},
+	{
+		"name": "My Chart",
+		"desc": "Your recorded chart",
+		"audio": SONG, "bpm":162.0,
+		"px_per_beat": 120.0,
+		"chart": "res://charts/recorded.json",
+	},
 ]
 
 var current := 0
 var best := {}
 var stars := {}
+var recording := false
 var volume := 1.0
 var offset_ms := 0
 
@@ -76,6 +91,7 @@ func level() -> Dictionary:
 
 func start_level(index: int) -> void:
 	current = index
+	recording = false
 	goto("res://main.tscn")
 
 func goto(path: String) -> void:
@@ -146,3 +162,44 @@ func make_screen(parent: Control, title: String, title_size: int = 56) -> VBoxCo
 
 func star_text(n: int) -> String:
 	return "★".repeat(n) + "☆".repeat(3 - n)
+
+func load_chart(path: String) -> Array:
+	var lanes = [
+		[],
+		[],
+		[],
+		[]
+	] 
+	
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		push_error("Could not open chart: " + path)
+		return lanes
+	
+	var json := JSON.new()
+	var err := json.parse(file.get_as_text())
+	if err != OK:
+		push_error("Chart error on line %d: %s" % [json.get_error_line(), json.get_error_message()])
+		return lanes
+		
+	var data = json.data
+	if typeof(data) != TYPE_DICTIONARY or not data.has("notes"):
+		push_error("Char has no notes list: " + path)
+		return lanes
+		
+	for n in data["notes"]:
+		if not n.has("beat") or not n.has("lane"):
+			continue
+		var lane := int(n["lane"]) - 1
+		if lane < 0 or lane > 3:
+			continue
+		lanes[lane].append({"beat": float(n["beat"]), "len": float(n.get("len", 0.0)), "state": "wait"})
+		
+	for l in lanes:
+		l.sort_custom(func(a, b): return a["beat"] < b["beat"])
+	return lanes
+
+func start_recording() -> void:
+	current = 0
+	recording = true
+	goto("res://main.tscn")

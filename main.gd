@@ -8,6 +8,7 @@ const HOLD_BEATS := 0.5
 const HOLD_SLACK := 0.25
 const HOLD_POINTS := 100
 const MAX_HEALTH := 100.0
+const REC_SNAP := 0.25
 
 const PERFECT_WINDOW := 0.07
 const GOOD_WINDOWS := 0.12
@@ -31,6 +32,9 @@ var judgement_timer := 0.0
 var health := MAX_HEALTH
 var pulse := 0.0
 var pulse_combo := 0
+var recording := false
+var rec_notes := []
+var rec_down := {}
 
 const LANE_COLORS = [
 	Color("ff4d6d"),
@@ -80,7 +84,13 @@ func _ready() -> void:
 	$Conductor.bpm = bpm
 	
 	var end_beat: float = stream.get_length() * bpm / 60.0 - 4.0
-	notes = Game.generate_notes(lvl, end_beat)
+	recording = Game.recording
+	if recording:
+		pass
+	elif lvl.has("chart"):
+		notes = Game.load_chart(lvl.chart)
+	else:
+		notes = Game.generate_notes(lvl, end_beat)
 	for lane in notes:
 		total_notes += lane.size()
 		
@@ -94,6 +104,10 @@ func _ready() -> void:
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta: float) -> void:
 	if get_tree().paused:
+		return
+		
+	if recording:
+		_process_recording(delta)
 		return
 		
 	queue_redraw()
@@ -237,6 +251,13 @@ func _draw() -> void:
 		var center := Vector2(LEFT_X + LANE_W * e["lane"] +LANE_W / 2.0, JUDGE_Y)
 		draw_arc(center, 15.0 + 40.0 * p, 0.0, TAU, 32, c, 4.0)
 		
+	if recording:
+		var b0 := int(floor($Conductor.beat)) - 1
+		for k in range(b0, b0 + 9):
+			var gy: float = JUDGE_Y + px_per_beat * ($Conductor.beat - k)
+			draw_line(Vector2(LEFT_X, gy), Vector2(right_x, gy), Color(1, 1, 1, 0.12), 1)
+		draw_string(font, Vector2(LEFT_X, 120), "RECORDING", HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 36, Color("ff4d6d"))
+		draw_string(font, Vector2(LEFT_X, 160), "%d notes   ENTER = finish" % rec_notes.size(), HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 22, Color.WHITE)
 	if pulse > 0.0:
 		draw_rect(Rect2(LEFT_X, 0, LANE_W * 4, JUDGE_Y), Color(1, 1, 1, pulse * 0.12))
 		draw_string(font, Vector2(LEFT_X, 300), "%d COMBO!" % pulse_combo, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 40, Color(1, 0.82, 0.4, pulse))
@@ -292,6 +313,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		
 	if get_tree().paused or finished:
 		return
+	
+	if recording:
+		_record_input(event)
+		return
 		
 	if event.is_action_pressed("1"):
 		_handle_lane_press(0)
@@ -343,6 +368,7 @@ func _go_levels() -> void:
 func _finish() -> void:
 	finished = true
 	await get_tree().create_timer(1.2).timeout
+	$Conductor.stop()
 	
 	var acc := _accuracy()
 	var new_best: bool = score > Game.best.get(Game.current, 0)
@@ -548,3 +574,80 @@ func _stars(acc: float) -> int:
 #	while y >= y_tail:
 #		_draw_piece(lane, y)
 #		y -= HOLD_BEATS
+
+func _process_recording(delta: float) -> void:
+	queue_redraw()
+	for i in 4:
+		if Input.is_action_just_pressed(str(i + 1)):
+			flash[i] = 1.0
+		else:
+			flash[i] = maxf(flash[i] - delta * 4.0, 0.0)
+	if not finished and not $Conductor.playing:
+		_end_recording()
+
+func _record_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_accept"):
+		_end_recording()
+		return
+	for lane in 4:
+		var action := str(lane + 1)
+		if event.is_action_pressed(action):
+			rec_down[lane] = $Conductor.beat
+			hit_sound.play()
+		elif event.is_action_released(action) and rec_down.has(lane):
+			_finish_rec_note(lane)
+			
+func _finish_rec_note(lane: int) -> void:
+	var start: float = rec_down[lane]
+	var length: float = $Conductor.beat - start
+	rec_down.erase(lane)
+	
+	start = snappedf(maxf(start, 0.0), REC_SNAP)
+	if length < 0.5:
+		length = 0.0
+	else:
+		length = maxf(snappedf(length, 0.5), 1.0)
+	rec_notes.append({"beat": start, "lane": lane + 1, "len": length})
+		
+
+func _end_recording() -> void:
+	if finished:
+		return
+	finished = true
+	for lane in rec_down.keys():
+		_finish_rec_note(lane)
+	$Conductor.stop()
+	_show_overlay("RECORDING DONE", "%d notes recorded" % rec_notes.size(), [
+		["Save chart", _save_chart],
+		["Record again", _restart],
+		["Discard and quit", _quit_to_menu],
+	])
+	
+func _save_chart() -> void:
+	rec_notes.sort_custom(func(a, b): return a["beat"] < b["beat"])
+	
+	var unique := []
+	var seen := {}
+	for n in rec_notes:
+		var key := "%s_%s" % [n["beat"], n["lane"]]
+		if seen.has(key):
+			continue
+		seen[key] = true
+		unique.append(n)
+	
+	var text := JSON.stringify({"notes": unique}, "\t")
+	var path := "res://charts/recorded.json"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		path = "user://recorded.json"
+		file = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		_show_overlay("SAVE FAILED", "Could not write the file.", [["Back to menu", _quit_to_menu]])
+		return
+	file.store_string(text)
+	file.close()
+	
+	_show_overlay("SAVED", "%d notes saved to \n%s" % [unique.size(), path], [
+		["Record again", _restart],
+		["Back to menu", _quit_to_menu],
+	])

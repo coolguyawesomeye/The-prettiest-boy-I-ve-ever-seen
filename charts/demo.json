@@ -1,0 +1,18 @@
+{
+	"notes": [
+		{"beat": 4, "lane": 1, "len": 0},
+		{"beat": 5, "lane": 2, "len": 0},
+		{"beat": 6, "lane": 3, "len": 0},
+		{"beat": 7, "lane": 4, "len": 0},
+		{"beat": 8, "lane": 1, "len": 2},
+		{"beat": 9, "lane": 4, "len": 2},
+		{"beat": 10, "lane": 2, "len": 0},
+		{"beat": 11, "lane": 3, "len": 1.5},
+		{"beat": 12, "lane": 1, "len": 0},
+		{"beat": 12, "lane": 4, "len": 0},
+		{"beat": 13, "lane": 2, "len": 0},
+		{"beat": 14, "lane": 3, "len": 0},
+		{"beat": 15, "lane": 4, "len": 2},
+		{"beat": 16, "lane": 1, "len": 0}
+	]
+}

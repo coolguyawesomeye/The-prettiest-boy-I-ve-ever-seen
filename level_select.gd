@@ -19,6 +19,7 @@ func _ready() -> void:
 		if first == null:
 			first = btn
 	
+	box.add_child(Game.make_button("Record a chart", Game.start_recording))
 	box.add_child(Game.make_button("Back", func(): Game.goto("res://menu.tscn")))
 	first.grab_focus()
 	
