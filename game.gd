@@ -4,6 +4,8 @@ const SAVE_PATH := "user://scores.cfg"
 const SONGS_PATH := "user://songs.json"
 const CHARTS_DIR := "user://charts"
 const PREMADE_DIR := "res://charts"
+const COVERS_DIR := "user://covers"
+const SONG_FILES_DIR := "user://songs"
 
 var builtin_songs := [
 	{
@@ -31,6 +33,9 @@ var stars := {}
 var recording := false
 var volume := 1.0
 var offset_ms := 0
+var cover_cache := {}
+var pending_import := ""
+var record_mode := false
 
 
 func _load_cfg() -> ConfigFile:
@@ -326,3 +331,113 @@ func start_recording(song: Dictionary) -> void:
 	current = ""
 	recording = true
 	goto("res://main.tscn")
+
+func save_custom_songs() -> void:
+	var file := FileAccess.open(SONGS_PATH, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify(custom_songs, "\t"))
+	file.close()
+	
+func add_custom_song(src: String, title: String, artist: String, bpm: float, cover: Image) -> Dictionary:
+	var bytes := FileAccess.get_file_as_bytes(src)
+	if bytes.is_empty():
+		return{}
+		
+	var id := "c%d" % int(Time.get_unix_time_from_system())
+	DirAccess.make_dir_recursive_absolute(SONG_FILES_DIR)
+	var dst := "%s/%s.%s" % [SONG_FILES_DIR, id, src.get_extension().to_lower()]
+	var out := FileAccess.open(dst, FileAccess.WRITE)
+	if out == null:
+		return {}
+	out.store_buffer(bytes)
+	out.close()
+		
+	var song := {"id": id, "title": title, "artist": artist, "audio": dst, "bpm": bpm, "custom": true}
+	custom_songs.append(song)
+	save_custom_songs()
+	if cover != null:
+		save_cover(song, cover)
+	return song
+		
+func delete_song(song: Dictionary) -> void:
+	if not song.custom:
+		return
+	DirAccess.remove_absolute(song.audio)
+	remove_cover(song)
+	
+	var dir := chart_dir(song.id)
+	if DirAccess.dir_exists_absolute(dir):
+		for f in DirAccess.get_files_at(dir):
+			DirAccess.remove_absolute("%s/%s" % [dir, f])
+		DirAccess.remove_absolute(dir)
+		
+	for k in best.keys() + stars.keys():
+		if str(k).begins_with(song.id + ":"):
+			forget_scores(str(k))
+				
+	custom_songs = custom_songs.filter(func(s): return s.id != song.id)
+	save_custom_songs()
+	
+func cover_path(song: Dictionary) -> String:
+	return "%s/%s.png" % [COVERS_DIR, song.id]
+		
+func save_cover(song: Dictionary, img: Image) -> void:
+	var side := mini(img.get_width(), img.get_height())
+	var square := img.get_region(Rect2i(int((img.get_width() - side) / 2.0) , int((img.get_height() - side) / 2.0), side, side))
+	square.resize(256, 256, Image.INTERPOLATE_LANCZOS)
+	DirAccess.make_dir_recursive_absolute(COVERS_DIR)
+	square.save_png(cover_path(song))
+	cover_cache.erase(song.id)
+		
+func remove_cover(song: Dictionary) -> void:
+	if FileAccess.file_exists(cover_path(song)):
+		DirAccess.remove_absolute(cover_path(song))
+	cover_cache.erase(song.id)
+	
+func cover_texture(song: Dictionary) -> Texture2D:
+	if cover_cache.has(song.id):
+		return cover_cache[song.id]
+	var tex: Texture2D = null
+	if FileAccess.file_exists(cover_path(song)):
+		var img := Image.load_from_file(cover_path(song))
+		if img != null:
+			tex = ImageTexture.create_from_image(img)
+			
+	else:
+		var shipped := "res://covers/%s.png" % song.id
+		if ResourceLoader.exists(shipped):
+			tex = load(shipped)
+	cover_cache[song.id] = tex
+	return tex
+		
+func make_cover(song: Dictionary, px: int) -> Control:
+	var tex := cover_texture(song)
+	if tex != null:
+		var rect := TextureRect.new()
+		rect.texture = tex
+		rect.custom_minimum_size = Vector2(px, px)
+		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		return rect
+		
+	var blank := ColorRect.new()
+	blank.color = Color("2b2f8f")
+	blank.custom_minimum_size = Vector2(px, px)
+	var letter := make_label(str(song.title).substr(0, 1).to_upper(), int(px * 0.5), Color(1, 1, 1, 0.5))
+	blank.add_child(letter)
+	letter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return blank
+	
+func pick_file(parent: Node, filter: String, callback: Callable) -> void:
+	var dlg := FileDialog.new()
+	dlg.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	dlg.access = FileDialog.ACCESS_FILESYSTEM
+	dlg.use_native_dialog = true
+	dlg.filters = PackedStringArray([filter])
+	dlg.file_selected.connect(callback)
+	dlg.file_selected.connect(func(_p): dlg.queue_free())
+	dlg.canceled.connect(dlg.queue_free)
+	parent.add_child(dlg)
+	dlg.popup_centered_ratio(0.7)
