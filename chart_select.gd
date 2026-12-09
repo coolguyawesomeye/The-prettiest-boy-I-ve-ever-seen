@@ -6,6 +6,8 @@ var target_chart: Dictionary = {}
 var delete_dialog: ConfirmationDialog
 var rename_dialog: ConfirmationDialog
 var rename_edit: LineEdit
+var cover_holder: CenterContainer
+var remove_dialog: ConfirmationDialog
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -14,8 +16,12 @@ func _ready() -> void:
 	
 	var box := Game.make_screen(self, song.title, 44)
 	
+	cover_holder = CenterContainer.new()
+	box.add_child(cover_holder)
+	_show_cover()
+	
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(780, 340)
+	scroll.custom_minimum_size = Vector2(780, 200)
 	box.add_child(scroll)
 	
 	list = VBoxContainer.new()
@@ -24,6 +30,19 @@ func _ready() -> void:
 	scroll.add_child(list)
 	
 	box.add_child(Game.make_button("Record a new chart", func(): Game.start_recording(song)))
+	
+	var extras := HBoxContainer.new()
+	extras.alignment = BoxContainer.ALIGNMENT_CENTER
+	extras.add_theme_constant_override("separation", 12)
+	box.add_child(extras)
+	var cover_btn := Game.make_button("Set album cover", _pick_cover)
+	cover_btn.custom_minimum_size.x = 250
+	extras.add_child(cover_btn)
+	if song.custom:
+		var rm := Game.make_button("Remove song", _ask_remove)
+		rm.custom_minimum_size.x = 250
+		extras.add_child(rm)
+		
 	box.add_child(Game.make_button("Back", func(): Game.goto("res://song_select.tscn")))
 	
 	_make_dialogs()
@@ -44,6 +63,13 @@ func _make_dialogs() -> void:
 	rename_dialog.register_text_enter(rename_edit)
 	rename_dialog.confirmed.connect(_do_rename)
 	add_child(rename_dialog)
+	
+	remove_dialog = ConfirmationDialog.new()
+	remove_dialog.title = "Remove song"
+	remove_dialog.ok_button_text = "Remove"
+	remove_dialog.dialog_text = "Remove this song and all of its charts?\n This can't be undone."
+	remove_dialog.confirmed.connect(_do_remove)
+	add_child(remove_dialog)
 	
 func _refresh() -> void:
 	for child in list.get_children():
@@ -103,6 +129,28 @@ func _do_rename() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		Game.goto("res://song_select.tscn")
+		
+func _show_cover() -> void:
+	for c in cover_holder.get_children():
+		c.queue_free()
+	cover_holder.add_child(Game.make_cover(song, 120))
+
+func _pick_cover() -> void:
+	Game.pick_file(self, "*.png, *.jpg, *.jpeg, *.webp ; Images", _on_cover_picked)
+	
+func _on_cover_picked(path: String) -> void:
+	var img := Image.load_from_file(path)
+	if img == null:
+		return
+	Game.save_cover(song, img)
+	_show_cover()
+
+func _ask_remove() -> void:
+	remove_dialog.popup_centered(Vector2i(440, 160))
+	
+func _do_remove() -> void:
+	Game.delete_song(song)
+	Game.goto("res://song_select.tscn")
 
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
