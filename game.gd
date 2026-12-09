@@ -436,8 +436,9 @@ func pick_file(parent: Node, filter: String, callback: Callable) -> void:
 	dlg.access = FileDialog.ACCESS_FILESYSTEM
 	dlg.use_native_dialog = true
 	dlg.filters = PackedStringArray([filter])
+	var cleanup := func(): get_tree().create_timer(0.3).timeout.connect(dlg.queue_free)
 	dlg.file_selected.connect(callback)
-	dlg.file_selected.connect(func(_p): dlg.queue_free())
-	dlg.canceled.connect(dlg.queue_free)
+	dlg.file_selected.connect(func(_p): cleanup.call())
+	dlg.canceled.connect(cleanup)
 	parent.add_child(dlg)
 	dlg.popup_centered_ratio(0.7)

@@ -78,7 +78,7 @@ static func _decode(enc: int, bytes: PackedByteArray) -> String:
 			for b in bytes:
 				s += char(b)
 		1, 2:
-			var raw := bytes
+			var raw := _trim_nulls(bytes, 2)
 			var big := enc == 2
 			if raw.size() >= 2 and raw[0] == 0xFF and raw[1] == 0xFE:
 				raw = raw.slice(2)
@@ -89,8 +89,21 @@ static func _decode(enc: int, bytes: PackedByteArray) -> String:
 				raw = _swap16(raw)
 			s = raw.get_string_from_utf16()
 		3:
-			s = bytes.get_string_from_utf8()
+			s = _trim_nulls(bytes, 1).get_string_from_utf8()
 	return s.replace(char(0), "").strip_edges()
+
+static func _trim_nulls(b: PackedByteArray, unit: int) -> PackedByteArray:
+	var end := b.size()
+	while end >= unit:
+		var all_zero := true
+		for k in unit:
+			if b[end - 1 - k] != 0:
+				all_zero = false
+				break
+		if not all_zero:
+			break
+		end -= unit
+	return b.slice(0, end)
 	
 static func _swap16(b: PackedByteArray) -> PackedByteArray:
 	var out := b.duplicate()
