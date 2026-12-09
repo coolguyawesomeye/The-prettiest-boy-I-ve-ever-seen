@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://bi7a6lo8tk7pq"]
+
+[ext_resource type="Script" uid="uid://bagaug3dn8py0" path="res://chart_select.gd" id="1_ucnlc"]
+
+[node name="ChartSelect" type="Control" unique_id=816853380]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_ucnlc")

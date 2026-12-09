@@ -11,7 +11,7 @@ func _ready() -> void:
 	spacer.custom_minimum_size = Vector2(0, 30)
 	box.add_child(spacer)
 	
-	var play := Game.make_button("Play", func(): Game.goto("res://level_select.tscn"))
+	var play := Game.make_button("Play", func(): Game.goto("res://song_select.tscn"))
 	box.add_child(play)
 	box.add_child(Game.make_button("Settings", func(): Game.goto("res://settings.tscn")))
 	box.add_child(Game.make_button("Quit", func(): get_tree().quit()))

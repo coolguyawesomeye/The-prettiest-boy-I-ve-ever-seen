@@ -1,53 +1,37 @@
 extends Node
 
-const SONG :="res://16-Bit Beat Em All _Clement Panchout.wav"
+const SAVE_PATH := "user://scores.cfg"
+const SONGS_PATH := "user://songs.json"
+const CHARTS_DIR := "user://charts"
+const PREMADE_DIR := "res://charts"
 
-var levels := [
+var builtin_songs := [
 	{
-		"name": "Easy",
-		"desc": "A note every 2 beats",
-		"audio": SONG, "bpm": 162.0,
-		"start":4.0, "step": 2.0, "density": 1.0,
-		"px_per_beat": 100.0, "rng_seed": 10, "hold_chance": 0.2,
-	},
-	{
-		"name": "Normal",
-		"desc": "A note every beat",
-		"audio": SONG, "bpm": 162.0,
-		"start": 4.0, "step": 1.0, "density": 0.9,
-		"px_per_beat": 120.0, "rng_seed": 2, "hold_chance": 0.2,
-	},
-	{
-		"name": "Hard",
-		"desc": "Notes on the Half beat",
-		"audio": SONG, "bpm": 162.0,
-		"start": 4.0, "step": 0.5, "density": 0.8,
-		"px_per_beat": 150.0, "rng_seed": 3, "hold_chance": 0.25
-	},
-	{
-		"name": "Demo Chart",
-		"desc": "Hand-made chart",
-		"audio": SONG, "bpm": 162.0,
-		"px_per_beat": 120.0,
-		"chart": "res://charts/demo.json",
-	},
-	{
-		"name": "My Chart",
-		"desc": "Your recorded chart",
-		"audio": SONG, "bpm":162.0,
-		"px_per_beat": 120.0,
-		"chart": "res://charts/recorded.json",
+		"id": "chip",
+		"title": "16-Bit Beat Em All",
+		"artist": "idk",
+		"audio": "res://16-Bit Beat Em All _Clement Panchout.wav",
+		"bpm": 162.0,
+		"custom": false,
 	},
 ]
 
-var current := 0
+const DIFFICULTIES := [
+	{"key": "easy", "name": "Easy", "step": 2.0, "density": 1.0, "px_per_beat": 100.0, "rng_seed": 1, "hold_chance": 0.2},
+	{"key": "normal", "name": "Normal", "step": 1.0, "density": 0.9, "px_per_beat": 120.0, "rng_seed": 2, "hold_chance": 0.2},
+	{"key": "hard", "name": "Hard", "step": 0.5, "density": 0.8, "px_per_beat": 150.0, "rng_seed": 3, "hold_chance": 0.25},
+]
+
+var custom_songs := []
+var current := ""
+var current_song := {}
+var current_chart := {}
 var best := {}
 var stars := {}
 var recording := false
 var volume := 1.0
 var offset_ms := 0
 
-const SAVE_PATH := "user://scores.cfg"
 
 func _load_cfg() -> ConfigFile:
 	var cfg := ConfigFile.new()
@@ -55,27 +39,25 @@ func _load_cfg() -> ConfigFile:
 	return cfg
 
 func _ready() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) != OK:
-		return
-	for i in levels.size():
-		var v = cfg.get_value("best", levels[i].name, 0)
-		if v > 0:
-			best[i] = v
-		var s = cfg.get_value("stars", levels[i].name, 0)
-		if s > 0:
-			stars[i] = s
+	var cfg := _load_cfg()
+	if cfg.has_section("best"):
+		for k in cfg.get_section_keys("best"):
+			best[k] = cfg.get_value("best", k, 0)
+	if cfg.has_section("stars"):
+		for k in cfg.get_section_keys("stars"):
+			stars[k] = cfg.get_value("stars", k, 0)
 	volume = cfg.get_value("settings", "volume", 1.0)
 	offset_ms = cfg.get_value("settings", "offset_ms", 0)
 	apply_volume()
+	load_custom_songs()
 
 
 func save_best() -> void:
-	var cfg := ConfigFile.new()
-	for i in best:
-		cfg.set_value("best", levels[i].name, best[i])
-	for i in stars:
-		cfg.set_value("stars", levels[i].name, stars[i])
+	var cfg := _load_cfg()
+	for k in best:
+		cfg.set_value("best", k, best[k])
+	for k in stars:
+		cfg.set_value("stars", k, stars[k])
 	cfg.save(SAVE_PATH)
 	
 func save_settings() -> void:
@@ -83,16 +65,155 @@ func save_settings() -> void:
 	cfg.set_value("settings", "volume", volume)
 	cfg.set_value("settings", "offset_ms", offset_ms)
 	cfg.save(SAVE_PATH)
+	
+func forget_scores(key: String) -> void:
+	best.erase(key)
+	stars.erase(key)
+	var cfg := _load_cfg()
+	if cfg.has_section_key("best", key):
+		cfg.erase_section_key("best", key)
+	if cfg.has_section_key("stars", key):
+		cfg.erase_section_key("stars", key)
+	cfg.save(SAVE_PATH)
 
 func apply_volume() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.001)))
-func level() -> Dictionary:
-	return levels[current]
+	
+func load_custom_songs() -> void:
+	custom_songs = []
+	if not FileAccess.file_exists(SONGS_PATH):
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(SONGS_PATH))
+	if typeof(data) !=TYPE_ARRAY:
+		return
+	for s in data:
+		if typeof(s) == TYPE_DICTIONARY and s.has("id") and s.has("audio") and FileAccess.file_exists(s["audio"]):
+			s["custom"] = true
+			custom_songs.append(s)
+			
+func all_songs() -> Array:
+	return builtin_songs + custom_songs
 
-func start_level(index: int) -> void:
-	current = index
+func load_stream(path: String) -> AudioStream:
+	if path.begins_with("res://"):
+		return load(path)
+	var ext := path.get_extension().to_lower()
+	if ext == "mp3":
+		var s := AudioStreamMP3.new()
+		s.data = FileAccess.get_file_as_bytes(path)
+		return s
+	if ext == "ogg":
+		return AudioStreamOggVorbis.load_from_file(path)
+	push_error("Unsupported audio format: " + path)
+	return null
+	
+func chart_dir(song_id: String) -> String:
+	return "%s/%s" % [CHARTS_DIR, song_id]
+	
+func charts_for(song: Dictionary) -> Array:
+	var list := []
+	for d in DIFFICULTIES:
+		var chart := {"key": d.key, "name": d.name, "custom": false, "settings": d}
+		var premade := "%s/%s_%s.json" % [PREMADE_DIR, song.id, d.key]
+		if FileAccess.file_exists(premade):
+			chart["path"] = premade
+		list.append(chart)
+	list.append_array(custom_charts(song))
+	return list
+	
+func custom_charts(song: Dictionary) -> Array:
+	var list := []
+	var dir := chart_dir(song.id)
+	if not DirAccess.dir_exists_absolute(dir):
+		return list
+	var files := DirAccess.get_files_at(dir)
+	files.sort()
+	for f in files:
+		if f.get_extension().to_lower() !="json":
+			continue
+		var path := "%s/%s" % [dir, f]
+		list.append({
+			"key": "custom_" + f.get_basename(),
+			"name": _read_chart_name(path, f.get_basename()),
+			"custom": true,
+			"path": path,
+			"settings": {"px_per_beat": 120.0},
+		})
+	return list
+	
+func _read_chart_name(path: String, fallback: String) -> String:
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(data) == TYPE_DICTIONARY and data.has("name"):
+		return str(data["name"])
+	return fallback
+	
+func save_recorded_chart(song: Dictionary, chart_name: String, notes: Array) -> String:
+	var dir := chart_dir(song.id)
+	DirAccess.make_dir_recursive_absolute(dir)
+	
+	var shown := chart_name.strip_edges()
+	if shown == "":
+		shown = "Chart"
+	var base := shown.validate_filename()
+	if base == "":
+		base = "chart"
+		
+	var path := "%s/%s.json" % [dir, base]
+	var n := 2
+	while FileAccess.file_exists(path):
+		path = "%s/%s %d.json" % [dir, base, n]
+		n += 1
+		
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return ""
+	file.store_string(JSON.stringify({"name": shown, "notes": notes}, "\t"))
+	file.close()
+	return path
+	
+func rename_chart(path: String, new_name: String) -> void:
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	data["name"] = new_name.strip_edges()
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(data, "\t"))
+		file.close()
+		
+func delete_chart(chart: Dictionary, song: Dictionary) -> void:
+	DirAccess.remove_absolute(chart.path)
+	forget_scores("%s:%s" % [song.id, chart.key])
+	
+
+func start_chart(song: Dictionary, chart: Dictionary) -> void:
+	current_song = song
+	current_chart = chart
+	current = "%s:%s" % [song.id, chart.key]
 	recording = false
 	goto("res://main.tscn")
+
+func level() -> Dictionary:
+	var lvl := {
+		"audio": current_song.audio,
+		"bpm": current_song.bpm,
+		"start": 4.0,
+		"px_per_beat": 120.0,
+		"step": 1.0,
+		"density": 0.9,
+		"rng_seed": 1,
+	}
+	lvl.merge(current_chart.get("settings", {}), true)
+	lvl["name"] = current_chart.get("name", "Recording")
+	lvl["rng_seed"] = int(lvl["rng_seed"]) + str(current_song.id).hash()
+	if current_chart.has("path"):
+		lvl["chart"] = current_chart.path
+	return lvl
+
+#func start_level(index: int) -> void:
+#	current = index
+#	recording = false
+#	goto("res://main.tscn")
 
 func goto(path: String) -> void:
 	get_tree().paused = false
@@ -129,12 +250,12 @@ func generate_notes(lvl: Dictionary, end_beat: float) -> Array:
 	return lanes
 
 func make_label(text: String, font_size: int, color: Color) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", color)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return l
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return label
 
 func make_button(text: String, callback: Callable) -> Button:
 	var b := Button.new()
@@ -155,7 +276,7 @@ func make_screen(parent: Control, title: String, title_size: int = 56) -> VBoxCo
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	
 	var box := VBoxContainer.new()
-	box.add_theme_color_override("separation", 16)
+	box.add_theme_constant_override("separation", 16)
 	center.add_child(box)
 	box.add_child(make_label(title, title_size, Color.WHITE))
 	return box
@@ -199,7 +320,9 @@ func load_chart(path: String) -> Array:
 		l.sort_custom(func(a, b): return a["beat"] < b["beat"])
 	return lanes
 
-func start_recording() -> void:
-	current = 0
+func start_recording(song: Dictionary) -> void:
+	current_song = song
+	current_chart = {}
+	current = ""
 	recording = true
 	goto("res://main.tscn")

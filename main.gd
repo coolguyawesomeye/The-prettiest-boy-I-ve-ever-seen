@@ -35,6 +35,7 @@ var pulse_combo := 0
 var recording := false
 var rec_notes := []
 var rec_down := {}
+var name_edit: LineEdit = null
 
 const LANE_COLORS = [
 	Color("ff4d6d"),
@@ -79,7 +80,7 @@ func _ready() -> void:
 	bpm = lvl.bpm
 	px_per_beat = lvl.px_per_beat
 	
-	var stream = load(lvl.audio)
+	var stream = Game.load_stream(lvl.audio)
 	$Conductor.stream = stream
 	$Conductor.bpm = bpm
 	
@@ -363,7 +364,7 @@ func _quit_to_menu() -> void:
 	Game.goto("res://menu.tscn")
 
 func _go_levels() -> void:
-	Game.goto("res://level_select.tscn")
+	Game.goto("res://chart_select.tscn")
 
 func _finish() -> void:
 	finished = true
@@ -394,7 +395,7 @@ func _finish() -> void:
 		["Main menu", _quit_to_menu],
 	])
 
-func _show_overlay(title: String, body: String, buttons: Array, with_volume: bool = false) -> void:
+func _show_overlay(title: String, body: String, buttons: Array, with_volume: bool = false, with_name: bool = false) -> void:
 	_close_overlay()
 	overlay = CanvasLayer.new()
 	overlay.layer = 10
@@ -428,13 +429,26 @@ func _show_overlay(title: String, body: String, buttons: Array, with_volume: boo
 		slider.value_changed.connect(_on_pause_volume.bind(vol_label))
 		box.add_child(slider)
 	
+	name_edit = null
+	if with_name:
+		name_edit = LineEdit.new()
+		name_edit.placeholder_text = "Chart name"
+		name_edit.text = "My chart"
+		name_edit.custom_minimum_size = Vector2(360, 44)
+		name_edit.add_theme_font_size_override("font_size", 24)
+		box.add_child(name_edit)
+	
 	var first: Button = null
 	for b in buttons:
 		var btn :=Game.make_button(b[0], b[1])
 		box.add_child(btn)
 		if first == null:
 			first = btn
-	first.grab_focus()
+	if name_edit != null:
+		name_edit.grab_focus()
+		name_edit.select_all()
+	else:
+		first.grab_focus()
 
 func _close_overlay() -> void:
 	if overlay !=null:
@@ -578,7 +592,7 @@ func _stars(acc: float) -> int:
 func _process_recording(delta: float) -> void:
 	queue_redraw()
 	for i in 4:
-		if Input.is_action_just_pressed(str(i + 1)):
+		if Input.is_action_pressed(str(i + 1)):
 			flash[i] = 1.0
 		else:
 			flash[i] = maxf(flash[i] - delta * 4.0, 0.0)
@@ -620,8 +634,8 @@ func _end_recording() -> void:
 	_show_overlay("RECORDING DONE", "%d notes recorded" % rec_notes.size(), [
 		["Save chart", _save_chart],
 		["Record again", _restart],
-		["Discard and quit", _quit_to_menu],
-	])
+		["Discard", _go_levels],
+	], false, true)
 	
 func _save_chart() -> void:
 	rec_notes.sort_custom(func(a, b): return a["beat"] < b["beat"])
@@ -635,19 +649,15 @@ func _save_chart() -> void:
 		seen[key] = true
 		unique.append(n)
 	
-	var text := JSON.stringify({"notes": unique}, "\t")
-	var path := "res://charts/recorded.json"
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		path = "user://recorded.json"
-		file = FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		_show_overlay("SAVE FAILED", "Could not write the file.", [["Back to menu", _quit_to_menu]])
+	var chart_name := ""
+	if name_edit != null:
+		chart_name = name_edit.text
+	var path := Game.save_recorded_chart(Game.current_song, chart_name, unique)
+	if path == "":
+		_show_overlay("SAVE FAILED", "Could not write the file.", [["Back to charts", _go_levels]])
 		return
-	file.store_string(text)
-	file.close()
 	
-	_show_overlay("SAVED", "%d notes saved to \n%s" % [unique.size(), path], [
+	_show_overlay("SAVED", "%d notes saved to \n%s" % [unique.size(), chart_name.strip_edges()], [
 		["Record again", _restart],
-		["Back to menu", _quit_to_menu],
+		["Back to menu", _go_levels],
 	])
