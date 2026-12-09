@@ -8,6 +8,10 @@ var rename_dialog: ConfirmationDialog
 var rename_edit: LineEdit
 var cover_holder: CenterContainer
 var remove_dialog: ConfirmationDialog
+var publish_dialog: ConfirmationDialog
+var publish_option: OptionButton
+var publish_label: Label
+var status_label: Label
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -29,7 +33,10 @@ func _ready() -> void:
 	list.add_theme_constant_override("separation", 10)
 	scroll.add_child(list)
 	
+	status_label = Game.make_label("", 20, Color.YELLOW)
+	box.add_child(status_label)
 	box.add_child(Game.make_button("Record a new chart", func(): Game.start_recording(song)))
+	
 	
 	var extras := HBoxContainer.new()
 	extras.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -71,6 +78,20 @@ func _make_dialogs() -> void:
 	remove_dialog.confirmed.connect(_do_remove)
 	add_child(remove_dialog)
 	
+	publish_dialog = ConfirmationDialog.new()
+	publish_dialog.title = "Publish chart (editor only)"
+	publish_dialog.ok_button_text = "Publish"
+	var pub_box := VBoxContainer.new()
+	publish_label = Label.new()
+	pub_box.add_child(publish_label)
+	publish_option = OptionButton.new()
+	for d in Game.DIFFICULTIES:
+		publish_option.add_item(d.name)
+	pub_box.add_child(publish_option)
+	publish_dialog.add_child(pub_box)
+	publish_dialog.confirmed.connect(_do_publish)
+	add_child(publish_dialog)
+	
 func _refresh() -> void:
 	for child in list.get_children():
 		list.remove_child(child)
@@ -100,6 +121,10 @@ func _refresh() -> void:
 			var del := Game.make_button("Delete", _ask_delete.bind(chart))
 			del.custom_minimum_size = Vector2(120, 56)
 			row.add_child(del)
+			if Game.can_publish() and not song.custom:
+				var pub := Game.make_button("Publish", _ask_publish.bind(chart))
+				pub.custom_minimum_size = Vector2(120, 56)
+				row.add_child(pub)
 			
 	if first != null:
 		first.grab_focus()
@@ -126,6 +151,18 @@ func _do_rename() -> void:
 		Game.rename_chart(target_chart.path, new_name)
 		_refresh()
 		
+func _ask_publish(chart: Dictionary) -> void:
+	target_chart = chart
+	publish_label.text = "Ship \"%s\" as the premade chart for:" % chart.name
+	publish_dialog.popup_centered(Vector2i(460, 150))
+	
+func _do_publish() -> void:
+	var d: Dictionary = Game.DIFFICULTIES[publish_option.selected]
+	if Game.publish_chart(song, target_chart, d.key):
+		status_label.text = "Published as %s. Restart the game to see it." % d.name
+	else:
+		status_label.text = "Publish failed."
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		Game.goto("res://song_select.tscn")

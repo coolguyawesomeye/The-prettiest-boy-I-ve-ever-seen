@@ -16,12 +16,28 @@ var builtin_songs := [
 		"bpm": 162.0,
 		"custom": false,
 	},
+	{
+		"id": "my_song",
+		"title":"My song Title",
+		"artist": "Artist Name",
+		"audio": "res://songs/my_song.mp3",
+		"bpm": 128.0,
+		"custom": false,
+	},
+	{
+		"id": "Borderline",
+		"title": "Borderline",
+		"artist": "Tame Impala",
+		"audio": "res://songs/Tame Impala - Borderline (Official Audio).mp3",
+		"bpm": 98,
+		"custom": false,
+	}
 ]
 
 const DIFFICULTIES := [
 	{"key": "easy", "name": "Easy", "step": 2.0, "density": 1.0, "px_per_beat": 100.0, "rng_seed": 1, "hold_chance": 0.2},
 	{"key": "normal", "name": "Normal", "step": 1.0, "density": 0.9, "px_per_beat": 120.0, "rng_seed": 2, "hold_chance": 0.2},
-	{"key": "hard", "name": "Hard", "step": 0.5, "density": 0.8, "px_per_beat": 150.0, "rng_seed": 3, "hold_chance": 0.25},
+	{"key": "hard", "name": "Hard", "step": 0.5, "density": 0.8, "px_per_beat": 150.0, "rng_seed": 3, "hold_chance": 0.25, "chord_chance": 0.25},
 ]
 
 var custom_songs := []
@@ -33,6 +49,7 @@ var stars := {}
 var recording := false
 var volume := 1.0
 var offset_ms := 0
+var healthbar_enabled := true
 var cover_cache := {}
 var pending_import := ""
 var record_mode := false
@@ -53,6 +70,7 @@ func _ready() -> void:
 			stars[k] = cfg.get_value("stars", k, 0)
 	volume = cfg.get_value("settings", "volume", 1.0)
 	offset_ms = cfg.get_value("settings", "offset_ms", 0)
+	healthbar_enabled = cfg.get_value("settings", "healthbar_enabled", true)
 	apply_volume()
 	load_custom_songs()
 
@@ -69,6 +87,7 @@ func save_settings() -> void:
 	var cfg := _load_cfg()
 	cfg.set_value("settings", "volume", volume)
 	cfg.set_value("settings", "offset_ms", offset_ms)
+	cfg.set_value("settings", "healthbar_enabled", healthbar_enabled)
 	cfg.save(SAVE_PATH)
 	
 func forget_scores(key: String) -> void:
@@ -97,7 +116,26 @@ func load_custom_songs() -> void:
 			custom_songs.append(s)
 			
 func all_songs() -> Array:
-	return builtin_songs + custom_songs
+	var shipped := builtin_songs.filter(func(s): return ResourceLoader.exists(s.audio))
+	return shipped + custom_songs
+
+func can_publish() -> bool:
+	return OS.has_feature("editor")
+	
+func publish_chart(song: Dictionary, chart: Dictionary, diff_key: String) -> bool:
+	if not can_publish() or song.custom or not chart.has("path"):
+		return false
+	var data = JSON.parse_string(FileAccess.get_file_as_string(chart.path))
+	if typeof(data) != TYPE_DICTIONARY or not data.has("notes"):
+		return false
+	var dir := ProjectSettings.globalize_path(PREMADE_DIR)
+	DirAccess.make_dir_recursive_absolute(dir)
+	var out:= FileAccess.open("%s/%s_%s.json" % [dir, song.id, diff_key], FileAccess.WRITE)
+	if out == null:
+		return false
+	out.store_string(JSON.stringify({"notes": data["notes"]}, "\t"))
+	out.close()
+	return true
 
 func load_stream(path: String) -> AudioStream:
 	if path.begins_with("res://"):
@@ -251,6 +289,12 @@ func generate_notes(lvl: Dictionary, end_beat: float) -> Array:
 				lanes[lane].append({"beat": beat, "len": length, "state": "wait"})
 				free_at[lane] = beat + length + 0.5
 				last_lane = lane
+				
+				if lvl.get("chord_chance", 0.0) > 0.0 and rng.randf() < lvl.chord_chance:
+					var other := (lane + 1 + rng.randi() % 3) % 4
+					if free_at[other] <= beat:
+						lanes[other].append({"beat": beat, "len": 0.0, "state": "wait"})
+						free_at[other] = beat + 0.5
 		beat += lvl.step
 	return lanes
 

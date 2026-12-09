@@ -9,6 +9,7 @@ const HOLD_SLACK := 0.25
 const HOLD_POINTS := 100
 const MAX_HEALTH := 100.0
 const REC_SNAP := 0.25
+const SPIN_DISTANCE := 150.0
 
 const PERFECT_WINDOW := 0.07
 const GOOD_WINDOWS := 0.12
@@ -196,7 +197,7 @@ func _rank(acc: float) -> String:
 			return "C"
 		return "D"
 
-func _draw_piece(lane: int, y: float, dim: bool = false) -> void:
+func _draw_piece(lane: int, y: float, dim: bool = false, spin: bool = true) -> void:
 	var cells = SHAPES[lane]
 	var color: Color = LANE_COLORS[lane]
 	if dim:
@@ -208,15 +209,23 @@ func _draw_piece(lane: int, y: float, dim: bool = false) -> void:
 		w = max(w, c.x + 1)
 		h = max(h, c.y + 1)
 		
-	var origin = Vector2(
-		LEFT_X + LANE_W * lane + LANE_W / 2.0 - w * CELL / 2.0,
-		y - h * CELL / 2.0
-	)
+	#var origin = Vector2(
+	#	LEFT_X + LANE_W * lane + LANE_W / 2.0 - w * CELL / 2.0,
+	#	y - h * CELL / 2.0
+	#)
+	
+	var center := Vector2(LEFT_X + LANE_W * lane + LANE_W / 2.0, y)
+	var turns := 0
+	if spin:
+		turns = posmod(int(floor(maxf(JUDGE_Y - y, 0.0)/ SPIN_DISTANCE)), 4)
+	draw_set_transform(center, turns * PI / 2.0) 
 	
 	for c in cells:
-		var r = Rect2(origin + Vector2(c) * CELL, Vector2(CELL, CELL)).grow(-1)
+		var r = Rect2(Vector2(c) * CELL - Vector2(w, h) * CELL / 2.0, Vector2(CELL,CELL)).grow(-1)
 		draw_rect(r, color)
 		draw_rect(r, Color.WHITE, false, 2)
+		
+	draw_set_transform(Vector2.ZERO)
 
 func _draw() -> void:
 	var font = ThemeDB.fallback_font
@@ -277,17 +286,19 @@ func _draw() -> void:
 	draw_string(font, Vector2(0, 305), str(score), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64,Color.WHITE)
 	draw_string(font, Vector2(0, 370), "Combo: " + str(combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 32, Color("ffd166"))
 	draw_string(font, Vector2(0, 410), "Max Combo: " + str(max_combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 26, white_dim)
-	var hp := health / MAX_HEALTH
-	var hp_color := Color("06d6a0")
-	if hp < 0.5:
-		hp_color = Color("ffd166")
-	if hp < 0.25:
-		hp_color = Color("ff4d6d")
-	draw_string(font, Vector2(0,470), "HEALTH", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 22, white_dim)
-	draw_rect(Rect2(70, 485, 300, 22), Color(0, 0, 0, 0.5))
-	draw_rect(Rect2(70, 485, 300 * hp, 22), hp_color)
-	draw_rect(Rect2(70, 485, 300, 22), Color.WHITE, false, 2)
-	draw_string(font, Vector2(0, 690), "ESC - pause    R - restart", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 20, Color(1, 1, 1, 0.4))
+	
+	if Game.healthbar_enabled:
+		var hp := health / MAX_HEALTH
+		var hp_color := Color("06d6a0")
+		if hp < 0.5:
+			hp_color = Color("ffd166")
+		if hp < 0.25:
+			hp_color = Color("ff4d6d")
+		draw_string(font, Vector2(0,470), "HEALTH", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 22, white_dim)
+		draw_rect(Rect2(70, 485, 300, 22), Color(0, 0, 0, 0.5))
+		draw_rect(Rect2(70, 485, 300 * hp, 22), hp_color)
+		draw_rect(Rect2(70, 485, 300, 22), Color.WHITE, false, 2)
+		draw_string(font, Vector2(0, 690), "ESC - pause    R - restart", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 20, Color(1, 1, 1, 0.4))
 	
 	draw_string(font, Vector2(right_x, 240), "ACCURACY", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, white_dim)
 	draw_string(font, Vector2(right_x, 305), "%.1f%%" % _accuracy_so_far(), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color.WHITE)
@@ -550,10 +561,10 @@ func _draw_note(lane: int, note: Dictionary, ghost: bool = false) -> void:
 			continue
 		if y < -40 or y > 760:
 			continue
-		_draw_piece(lane, y, dim)
+		_draw_piece(lane, y, dim, false)
 		
 func _change_health(amount: float) -> void:
-	if finished:
+	if  not Game.healthbar_enabled or finished:
 		return
 	health = clampf(health + amount, 0.0, MAX_HEALTH)
 	if health <= 0.0:

@@ -2,6 +2,7 @@ extends Control
 
 var volume_label: Label
 var offset_label: Label
+var healthbar_btn: Button
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -41,6 +42,10 @@ func _ready() -> void:
 	
 	box.add_child(Game.make_label("Hits showing LATE? Raise the offset. \nShowing EARLY? Lower it.", 20, Color(1, 1, 1, 0.6)))
 	
+	healthbar_btn = Game.make_button("", _toggle_healthbar)
+	box.add_child(healthbar_btn)
+	_update_healthbar_btn()
+	
 	var back := Game.make_button("Back", _back)
 	box.add_child(back)
 	back.grab_focus()
@@ -54,6 +59,13 @@ func _on_volume_changed(value: float) -> void:
 func _change_offset(amount: int) -> void:
 	Game.offset_ms = clampi(Game.offset_ms + amount, -300, 300)
 	offset_label.text = "Audio offset: %d ms" % Game.offset_ms
+	
+func _toggle_healthbar() -> void:
+	Game.healthbar_enabled = not Game.healthbar_enabled
+	_update_healthbar_btn()
+	
+func _update_healthbar_btn() -> void:
+	healthbar_btn.text = "Healthbar: " + ("ON" if Game.healthbar_enabled else "OFF")
 	
 func _back() -> void:
 	Game.save_settings()

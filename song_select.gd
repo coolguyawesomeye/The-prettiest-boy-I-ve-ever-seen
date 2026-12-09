@@ -39,7 +39,7 @@ func _ready() -> void:
 			text += "   [custom]"
 		var btn := Game.make_button(text, _pick.bind(song))
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		list.add_child(btn)
+		row.add_child(btn)
 		if first == null:
 			first = btn
 			
