@@ -10,6 +10,26 @@ const HOLD_POINTS := 100
 const MAX_HEALTH := 100.0
 const REC_SNAP := 0.25
 const SPIN_DISTANCE := 150.0
+const SKY_TOP := Color("1b1340")
+const SKY_MID := Color("c0607a")
+const SKY_LOW := Color("ffb26b")
+const CREAM := Color("fff4e0")
+const ELEMENTS := [
+	Color("ff7a45"),
+	Color("4cc9f0"),
+	Color("7ee8c8"),
+	Color("c77dff"),
+	Color("9ee37d"),
+	Color("bdefff"),
+	Color("ffd166"),
+]
+const LABELS := {
+	"PERFECT": "ACE",
+	"GOOD": "GOOD",
+	"BAD": "NET",
+	"MISS": "OUT",
+	"DROPPED": "SLIP",
+}
 
 const PERFECT_WINDOW := 0.07
 const GOOD_WINDOWS := 0.12
@@ -39,10 +59,10 @@ var rec_down := {}
 var name_edit: LineEdit = null
 
 const LANE_COLORS = [
-	Color("ff4d6d"),
-	Color("ffd166"),
-	Color("06d6a0"),
-	Color("4cc9f0"),
+	Color("ff6b8b"),
+	Color("ffc857"),
+	Color("5ee6b0"),
+	Color("6bb8ff"),
 ]
 
 const SHAPES = [
@@ -71,6 +91,10 @@ var ghosts := []
 var timing_text := ""
 var countdown_text := ""
 var miss_sound: AudioStreamPlayer
+var sparks := []
+var stars := []
+var shake := 0.0
+var time := 0.0
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -99,6 +123,17 @@ func _ready() -> void:
 	hit_sound = _make_sfx("res://hit.wav")
 	miss_sound = _make_sfx("res://miss.wav")
 	
+	var star_rng := RandomNumberGenerator.new()
+	star_rng.seed = 7
+	for k in 60:
+		stars.append({
+			"pos": Vector2(star_rng.randf_range(0,1280), star_rng.randf_range(0, 600)),
+			"speed" :star_rng.randf_range(4.0, 14.0),
+			"size": star_rng.randf_range(2.0, 6.0),
+			"phase": star_rng.randf_range(0.0, TAU),
+			"col": ELEMENTS[star_rng.randi() % ELEMENTS.size()]
+		})
+	
 	
 	$Conductor.play()
 
@@ -108,6 +143,8 @@ func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
 		
+	_update_fx(delta)
+	
 	if recording:
 		_process_recording(delta)
 		return
@@ -156,15 +193,20 @@ func _register(tier: String, lane: int) -> void:
 	if tier == "MISS" or tier == "BAD":
 		combo = 0
 		miss_sound.play()
+		shake = 6.0
 	else:
 		combo += 1
 		max_combo = maxi(max_combo, combo)
 		if combo % 10 == 0:
 			pulse = 1.0
 			pulse_combo = combo
+			shake = 8.0
+			for k in 4:
+				_burst(k, true)
 		flash[lane] = 1.0
 		hit_sound.play()
 		effects.append({"lane": lane, "t": 0.0})
+		_burst(lane, tier == "PERFECT")
 	
 	var multiplier := 1.0 + mini(combo, 40) * 0.025
 	score += int(j.points * multiplier)
@@ -224,6 +266,8 @@ func _draw_piece(lane: int, y: float, dim: bool = false, spin: bool = true) -> v
 		var r = Rect2(Vector2(c) * CELL - Vector2(w, h) * CELL / 2.0, Vector2(CELL,CELL)).grow(-1)
 		draw_rect(r, color)
 		draw_rect(r, Color.WHITE, false, 2)
+		draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.4)), Color(1, 1, 1, 0.28))
+		draw_rect(r, Color(1, 1, 1, 0.85), false, 2)
 		
 	draw_set_transform(Vector2.ZERO)
 
@@ -232,11 +276,11 @@ func _draw() -> void:
 	var right_x = LEFT_X + LANE_W * 4
 	
 	var heat := clampf(combo / 50.0, 0.0, 1.0)
-	draw_rect(Rect2(0, 0, 1280, 720), Color.DARK_BLUE.lerp(Color("3a1c9e"), heat))
+	_draw_background(heat)
 	
 	for i in 4:
 		var x = LEFT_X + LANE_W * i
-		draw_rect(Rect2(x, 0, LANE_W, 720), Color(0, 0, 0, 0.35))
+		draw_rect(Rect2(x + 2, 0, LANE_W - 4, 720), Color(0.1, 0.05, 0.18, 0.55))
 		var glow = LANE_COLORS[i]
 		glow.a = flash[i] * 0.4 + heat * 0.12
 		draw_rect(Rect2(x, 0, LANE_W, JUDGE_Y), glow)
@@ -244,10 +288,15 @@ func _draw() -> void:
 		
 	for i in 5:
 		var x = LEFT_X + LANE_W * i
-		draw_line(Vector2(x, 0), Vector2(x, 720), Color.WHITE)
+		draw_line(Vector2(x, 0), Vector2(x, 720), Color(1, 1, 1, 0.35))
 		if i < 4:
 			draw_string(font, Vector2(x, JUDGE_Y + 50), str(i+1), HORIZONTAL_ALIGNMENT_CENTER, LANE_W, 32, LANE_COLORS[i])
-	draw_line(Vector2(LEFT_X, JUDGE_Y), Vector2(LEFT_X + LANE_W * 4, JUDGE_Y), Color.WHITE, 3)
+	var line_a := Vector2(LEFT_X, JUDGE_Y)
+	var line_b := Vector2(LEFT_X + LANE_W * 4, JUDGE_Y)
+	var beat_glow := 1.0 - fposmod($Conductor.beat, 1.0)
+	draw_line(line_a, line_b, Color(CREAM, 0.12 + beat_glow * 0.15), 18)
+	draw_line(line_a, line_b, Color(CREAM, 0.35), 8)
+	draw_line(line_a, line_b, Color.WHITE, 3)
 	
 	for i in 4:
 		for note in notes[i]:
@@ -260,6 +309,12 @@ func _draw() -> void:
 		c.a = 1.0 - p
 		var center := Vector2(LEFT_X + LANE_W * e["lane"] +LANE_W / 2.0, JUDGE_Y)
 		draw_arc(center, 15.0 + 40.0 * p, 0.0, TAU, 32, c, 4.0)
+		draw_arc(center, 8.0 + 70.0 * p, 0.0, TAU, 32, Color(1, 1, 1, c.a * 0.5), 2.0)
+		
+	for sp in sparks:
+		var sc: Color = sp["col"]
+		sc.a = clampf(sp["life"] / 0.5, 0.0, 1.0)
+		_draw_sparkle(sp["pos"], sp["size"] * clampf(sp["life"] / 0.6, 0.3, 1.0), sc)
 		
 	if recording:
 		var b0 := int(floor($Conductor.beat)) - 1
@@ -270,13 +325,13 @@ func _draw() -> void:
 		draw_string(font, Vector2(LEFT_X, 160), "%d notes   ENTER = finish" % rec_notes.size(), HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 22, Color.WHITE)
 	if pulse > 0.0:
 		draw_rect(Rect2(LEFT_X, 0, LANE_W * 4, JUDGE_Y), Color(1, 1, 1, pulse * 0.12))
-		draw_string(font, Vector2(LEFT_X, 300), "%d COMBO!" % pulse_combo, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 40, Color(1, 0.82, 0.4, pulse))
+		draw_string(font, Vector2(LEFT_X, 300), "%d RALLY!" % pulse_combo, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 40, Color(1, 0.82, 0.4, pulse))
 	if countdown_text != "":
 		draw_string(font, Vector2(LEFT_X, 360),countdown_text, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 120, Color.WHITE)
 	if judgement_timer > 0.0 and last_judgement !="":
 		var jc: Color = JUDGEMENTS[last_judgement].color
 		jc.a = clampf(judgement_timer / 0.3, 0.0, 1.0)
-		draw_string(font, Vector2(LEFT_X, 480), last_judgement, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 44, jc)
+		draw_string(font, Vector2(LEFT_X, 480), LABELS[last_judgement], HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 44, jc)
 		if timing_text != "":
 			draw_string(font, Vector2(LEFT_X, 515), timing_text, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 24, Color(1, 1, 1, jc.a))
 		
@@ -284,8 +339,8 @@ func _draw() -> void:
 	draw_string(font, Vector2(0, 80), Game.level().name, HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 36, Color("ffd166"))
 	draw_string(font, Vector2(0, 240), "SCORE", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, white_dim)
 	draw_string(font, Vector2(0, 305), str(score), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64,Color.WHITE)
-	draw_string(font, Vector2(0, 370), "Combo: " + str(combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 32, Color("ffd166"))
-	draw_string(font, Vector2(0, 410), "Max Combo: " + str(max_combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 26, white_dim)
+	draw_string(font, Vector2(0, 370), "Rally: " + str(combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 32, Color("ffd166"))
+	draw_string(font, Vector2(0, 410), "Longest Rally: " + str(max_combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 26, white_dim)
 	
 	if Game.healthbar_enabled:
 		var hp := health / MAX_HEALTH
@@ -304,7 +359,7 @@ func _draw() -> void:
 	draw_string(font, Vector2(right_x, 305), "%.1f%%" % _accuracy_so_far(), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color.WHITE)
 	var line_y := 370
 	for tier in ["PERFECT", "GOOD", "BAD", "MISS"]:
-		draw_string(font, Vector2(right_x, line_y), "%s %d" % [tier, counts[tier]], HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 26, JUDGEMENTS[tier].color)
+		draw_string(font, Vector2(right_x, line_y), "%s %d" % [LABELS[tier], counts[tier]], HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 26, JUDGEMENTS[tier].color)
 		line_y += 36
 	#draw_string(font, Vector2(0,280), "SCORE", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, Color(1, 1, 1, 0.6))
 	#draw_string(font, Vector2(0,340), str(score), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color.WHITE)
@@ -517,6 +572,7 @@ func _update_hold (i: int) -> void:
 func _complete_hold(i: int) -> void:
 	var note = notes[i].pop_front()
 	score += int(note.len * HOLD_POINTS)
+	_burst(i, true)
 	effects.append({"lane": i, "t": 0.0})
 	hit_sound.play()
 	_change_health(2.0)
@@ -553,6 +609,19 @@ func _draw_note(lane: int, note: Dictionary, ghost: bool = false) -> void:
 	var y_bottom: float = minf(y_head, JUDGE_Y) if held else y_head
 	if y_bottom > y_tail:
 		draw_rect(Rect2(LEFT_X + LANE_W * lane + 30, y_tail, LANE_W - 60, y_bottom - y_tail), bar_color)
+		
+	var string_x := LEFT_X + LANE_W * lane + LANE_W / 2.0
+	var y_from := maxf(y_tail, -20.0)
+	var y_to := minf(y_bottom, 740.0)
+	if y_to > y_from:
+		var amp := 5.0 if held else 0.0
+		var pts := PackedVector2Array()
+		var yy := y_from
+		while yy < y_to:
+			pts.append(Vector2(string_x + sin(yy * 0.15 + time * 40.0) * amp, yy))
+			yy += 6.0
+		pts.append(Vector2(string_x + sin(y_to * 0.15 + time * 40.0) * amp, y_to))
+		draw_polyline(pts, Color(1, 1, 1, 0.2 if dim else 0.9), 3.0)
 	
 	var pieces := int(round(note.len / HOLD_BEATS))
 	for k in pieces + 1:
@@ -672,3 +741,77 @@ func _save_chart() -> void:
 		["Record again", _restart],
 		["Back to menu", _go_levels],
 	])
+
+func _update_fx(delta: float) -> void:
+	time += delta
+	for s in stars:
+		var pos: Vector2 = s["pos"]
+		pos.x -= s["speed"] * delta
+		if pos.x < -10.0:
+			pos.x = 1290.0
+		s["pos"] = pos
+	for sp in sparks:
+		sp["life"] -= delta
+		sp["vel"] = sp["vel"] + Vector2(0, 500.0 * delta)
+		sp["pos"] = sp["pos"] + sp["vel"] * delta
+	sparks = sparks.filter(func(sp): return sp["life"] > 0.0)
+	if shake > 0.0:
+		shake = maxf(shake - delta * 40.0, 0.0)
+		position = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake
+	else:
+		position = Vector2.ZERO
+		
+func _draw_sparkle(center: Vector2, size: float, color: Color) -> void:
+	var pts := PackedVector2Array([
+		center + Vector2(0, -size),
+		center + Vector2(size * 0.22, -size * 0.22),
+		center + Vector2(size, 0),
+		center + Vector2(size * 0.22, size * 0.22 ),
+		center + Vector2(0, size),
+		center + Vector2(-size * 0.22, size * 0.22),
+		center + Vector2(-size, 0),
+		center + Vector2(-size * 0.22, -size * 0.22),
+	])
+	draw_colored_polygon(pts, color)
+	
+func _draw_background(heat: float) -> void:
+	var top := SKY_TOP.lerp(Color("3a1c9e"), heat * 0.5)
+	draw_polygon(
+		PackedVector2Array([Vector2(-20, -20), Vector2(1300, -20), Vector2(1300, 380), Vector2(-20, 380)]),
+		PackedColorArray([top, top, SKY_MID, SKY_MID]))
+	draw_polygon(
+		PackedVector2Array([Vector2(-20, 380), Vector2(1300, 380), Vector2(1300, 740), Vector2(-20, 740)]),
+		PackedColorArray([SKY_MID, SKY_MID, SKY_LOW, SKY_LOW]))
+		
+	var beat_pulse := 1.0 - fposmod($Conductor.beat, 1.0)
+	var sun := Vector2(640, 430)
+	for k in 8:
+		draw_circle(sun, 120.0 + k * 28.0 + beat_pulse * 10.0, Color(1.0, 0.85, 0.6, 0.06))
+	draw_circle(sun, 120.0 + beat_pulse * 6.0, Color(1.0, 0.93, 0.78, 0.9))
+	
+	for s in stars:
+		var tw := 0.5 + 0.5 * sin(time * 2.0 + s["phase"])
+		var c: Color = s["col"]
+		c.a = 0.25 + 0.55 * tw
+		_draw_sparkle(s["pos"], s["size"] * (0.6 + 0.6 * tw), c)
+		
+	var right_x := LEFT_X + LANE_W * 4
+	draw_rect(Rect2(-20, 0, LEFT_X + 20, 720), Color(0.08, 0.04, 0.16, 0.45))
+	draw_rect(Rect2(right_x, 0, 1300 - right_x, 720), Color(0.08, 0.04, 0.16, 0.45))
+	
+func _burst(lane: int, big: bool) -> void:
+	var origin := Vector2(LEFT_X + LANE_W * lane + LANE_W / 2.0, JUDGE_Y)
+	var count := 18 if big else 9
+	for k in count:
+		var angle := randf_range(PI * 1.05, PI * 1.95)
+		var speed := randf_range(120.0, 420.0 if big else 280.0)
+		var col: Color = ELEMENTS[randi() % ELEMENTS.size()]
+		if k % 2 == 0:
+			col = LANE_COLORS[lane]
+		sparks.append({
+			"pos": origin,
+			"vel": Vector2(cos(angle), sin(angle)) * speed,
+			"life": randf_range(0.4, 0.9),
+			"size": randf_range(4.0, 10.0),
+			"col": col,
+		})
