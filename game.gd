@@ -6,6 +6,9 @@ const CHARTS_DIR := "user://charts"
 const PREMADE_DIR := "res://charts"
 const COVERS_DIR := "user://covers"
 const SONG_FILES_DIR := "user://songs"
+const MENU_BG := preload("res://menu_bg.gd")
+const CREAM := Color("fff4e0")
+const INK := Color("3b2340")
 
 var builtin_songs := [
 	{
@@ -54,6 +57,7 @@ var healthbar_enabled := true
 var cover_cache := {}
 var pending_import := ""
 var record_mode := false
+var click_player : AudioStreamPlayer
 
 
 func _load_cfg() -> ConfigFile:
@@ -74,6 +78,11 @@ func _ready() -> void:
 	healthbar_enabled = cfg.get_value("settings", "healthbar_enabled", true)
 	apply_volume()
 	load_custom_songs()
+	
+	click_player = AudioStreamPlayer.new()
+	click_player.stream = load("res://ui_click.wav")
+	click_player.volume_db = -8.0
+	add_child(click_player)
 
 
 func save_best() -> void:
@@ -304,6 +313,9 @@ func make_label(text: String, font_size: int, color: Color) -> Label:
 	label.text = text
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.35))
+	label.add_theme_constant_override("shadow_offset_x", 2)
+	label.add_theme_constant_override("shadow_offset_y", 2)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return label
 
@@ -312,12 +324,23 @@ func make_button(text: String, callback: Callable) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(360, 56)
 	b.add_theme_font_size_override("font_size", 26)
+	
+	b.add_theme_stylebox_override("normal", _style_box(Color("f1dcb4"), Color("c9a66b")))
+	b.add_theme_stylebox_override("hover", _style_box(Color("fff4e0"), Color("ffb26b")))
+	b.add_theme_stylebox_override("pressed", _style_box(Color("d9bd8a"), Color("a8844a")))
+	var focus := _style_box(Color(0, 0, 0, 0), Color("ff7ab0"))
+	focus.set_border_width_all(4)
+	focus.shadow_size = 0
+	b.add_theme_stylebox_override("focus", focus)
+	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(key, INK)
+	
+	b.pressed.connect(_click)
 	b.pressed.connect(callback)
 	return b
 
 func make_screen(parent: Control, title: String, title_size: int = 56) -> VBoxContainer:
-	var bg := ColorRect.new()
-	bg.color = Color.DARK_BLUE
+	var bg: Control = MENU_BG.new()
 	parent.add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	
@@ -325,10 +348,14 @@ func make_screen(parent: Control, title: String, title_size: int = 56) -> VBoxCo
 	parent.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _panel_style())
+	center.add_child(panel)
+	
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 16)
-	center.add_child(box)
-	box.add_child(make_label(title, title_size, Color.WHITE))
+	panel.add_child(box)
+	box.add_child(make_label(title, title_size, CREAM))
 	return box
 
 func star_text(n: int) -> String:
@@ -487,3 +514,35 @@ func pick_file(parent: Node, filter: String, callback: Callable) -> void:
 	dlg.canceled.connect(cleanup)
 	parent.add_child(dlg)
 	dlg.popup_centered_ratio(0.7)
+
+func _style_box(bg: Color, border: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	sb.shadow_color = Color(0, 0, 0, 0.25)
+	sb.shadow_size = 4
+	sb.shadow_offset = Vector2(0, 3)
+	return sb
+	
+func _panel_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.04, 0.17, 0.78)
+	sb.border_color = Color(1.0, 0.96, 0.88, 0.5)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(26)
+	sb.content_margin_left = 36
+	sb.content_margin_right = 36
+	sb.content_margin_top = 18
+	sb.content_margin_bottom = 22
+	sb.shadow_color = Color(0, 0, 0, 0.4)
+	sb.shadow_size = 18
+	return sb
+	
+func _click() -> void:
+	click_player.play()
