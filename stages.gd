@@ -18,6 +18,8 @@ static func draw(c: CanvasItem, kind: String, t: float, beat: float, heat: float
 			_court(c, t, beat)
 		"rink":
 			_rink(c, t, beat)
+		"bedroom":
+				_bedroom(c, t, beat)
 		_:
 			_sky(c, Color("1b1340"), Color("c0607a"), Color("ffb26b"), 0.55)
 	if heat > 0.0:
@@ -114,3 +116,62 @@ static func _rink(c: CanvasItem, t: float, beat: float) -> void:
 			c.draw_rect(Rect2(ball + Vector2(xx - 5.0, yy - 5.0), Vector2(10, 10)), Color(0.9, 0.93, 1.0, 0.25 + 0.6 * tw))
 			xx += 14.0
 		yy += 14.0
+
+static func _bedroom(c: CanvasItem, t: float, beat: float) -> void:
+	var pulse := 1.0 - fposmod(beat, 1.0)
+	c.draw_polygon(
+		PackedVector2Array([Vector2(0, 0), Vector2(W, 0), Vector2(W, 600), Vector2(0, 600)]),
+		PackedColorArray([Color("1d1030"), Color("1d1030"), Color("5a2e4a"), Color("5a2e4a")]))
+	c.draw_rect(Rect2(0, 600, W, H - 600.0), Color("2a1a30"))
+	c.draw_line(Vector2(0, 600), Vector2(W, 600), Color(CREAM, 0.15), 2.0)
+	
+	c.draw_rect(Rect2(150, 130, 280, 300), Color("141a3d"))
+	for k in 14:
+		var sp := Vector2(160.0 + _h(k, 1.0) * 260.0, 140.0 + _h(k, 2.0) * 130.0)
+		c.draw_circle(sp, 1.6, Color(CREAM, 0.3 + 0.5 * (0.5 + 0.5 * sin(t * 2.0 + k))))
+	c.draw_circle(Vector2(360, 210), 28.0, Color("fff4d6"))
+	c.draw_circle(Vector2(372, 202), 24.0, Color("141a3d"))
+	c.draw_rect(Rect2(150, 130, 280, 300), Color(CREAM, 0.8), false, 6.0)
+	c.draw_line(Vector2(290, 130), Vector2(290, 430), Color(CREAM, 0.8), 4.0)
+	c.draw_line(Vector2(150, 280), Vector2(430, 280), Color(CREAM, 0.8), 4.0)
+	
+	var lamp := Vector2(980, 360)
+	for k in 8:
+		c.draw_circle(lamp, 30.0 + k * 34.0 + pulse * 6.0, Color(1.0, 0.8, 0.45, 0.05))
+	c.draw_circle(lamp, 16.0, Color("ffe7a8"))
+	c.draw_line(Vector2(980, 376), Vector2(980, 600), Color(CREAM, 0.3), 6.0)
+	
+	var pts := PackedVector2Array()
+	var px := 0.0
+	while px <= W:
+		pts.append(Vector2(px, 38.0 + 26.0 * sin(PI * fposmod(px / 320.0, 1.0))))
+		px += 16.0
+	c.draw_polyline(pts, Color(CREAM, 0.25), 2.0)
+	for i in 17:
+		var lx := i * 80.0
+		var ly := 38.0 + 26.0 * sin(PI * fposmod(lx / 320.0, 1.0))
+		var col: Color = PALETTE[i % PALETTE.size()]
+		var tw := 0.6 + 0.4 * sin(t * 2.0 + i)
+		c.draw_circle(Vector2(lx, ly), 11.0, Color(col, 0.15 * tw))
+		c.draw_circle(Vector2(lx, ly), 4.0, Color(col, 0.9 * tw))
+		
+	c.draw_set_transform(Vector2(1110, 650), -0.14)
+	var wood := Color("c98a4b")
+	c.draw_circle(Vector2(0, -60), 50.0, wood)
+	c.draw_circle(Vector2(0, -122), 38.0, wood)
+	c.draw_circle(Vector2(0, -92), 15.0, Color("2a1a30"))
+	c.draw_rect(Rect2(-9, -340, 18, 220), Color("6b3f26"))
+	c.draw_rect(Rect2(-13, -372, 26, 36), Color("4a2a18"))
+	var vib := sin(t * 60.0) * pulse * 1.5
+	for k in 3:
+		var sx := -5.0 + k * 5.0 + vib
+		c.draw_line(Vector2(sx, -336), Vector2(sx, -70), Color(CREAM, 0.7), 1.0)
+	c.draw_set_transform(Vector2.ZERO)
+	
+	c.draw_colored_polygon(
+		PackedVector2Array([Vector2(520, 640), Vector2(700, 632), Vector2(716, 676), Vector2(506, 686)]),
+		Color(CREAM, 0.9))
+	for k in 4:
+		c.draw_line(Vector2(540, 652 + k * 8), Vector2(690, 646 + k * 8), Color(0.23, 0.14, 0.25, 0.35), 1.5)
+	c.draw_line(Vector2(730, 660), Vector2(800, 640), Color("ffc857"), 6.0)
+	c.draw_line(Vector2(730, 660), Vector2(722, 662), Color("3b2340"), 5.0)
