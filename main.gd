@@ -470,14 +470,33 @@ func _finish() -> void:
 		Game.stars[Game.current] = earned
 	if new_best or new_stars:
 		Game.save_best()
-	var body := "Score: %d%s\nAccuracy: %.1f%% Rank: %s\nStars: %s\nMAX combo: %d\nPerfect %d Good %d Bad %d Miss %d" % [
+	var rank := _rank(acc)
+	var title := "DEFEAT"
+	var line := "Shake it off. Queue up again."
+	match rank :
+		"S":
+			title = "ACE!"
+			line = "Flawless."
+		"A":
+			title = "CLUTCH!"
+			line = "Clean round."
+		"B":
+			title = "VICTIORY"
+			line = "Clean round."
+		"C":
+			title = "CLOSE ONE"
+			line = "Run it back."
+	var body := "%s\n\n Score: %d%s\nAccuracy: %.1f%%   Rank: %s\nStars: %s\nLongest Rally: %d\nACE %d GOOD %d NET %d OUT %d" % [
+		line,
 		score, "  (NEW BEST!)" if new_best else "",
-		acc, _rank(acc),
+		acc, rank,
 		Game.star_text(earned),
 		max_combo,
 		counts.PERFECT, counts.GOOD, counts.BAD, counts.MISS,
 	]
-	_show_overlay("LEVEL COMPLETE", body, [
+	if rank == "S" and Game.current_song.get("id", "") == "xs":
+		body += "\n\nHappy birthday, buddy.\n- unc"
+	_show_overlay(title, body, [
 		["Retry", _restart],
 		["Level select", _go_levels],
 		["Main menu", _quit_to_menu],

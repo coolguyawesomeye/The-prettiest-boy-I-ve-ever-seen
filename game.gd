@@ -10,13 +10,14 @@ const MENU_BG := preload("res://menu_bg.gd")
 const CREAM := Color("fff4e0")
 const INK := Color("3b2340")
 const MUSIC_DB := -14.0
+const AUDIO_TAGS := preload("res://audio_tags.gd")
 
 var builtin_songs := [
-	{"id": "xs", "title": "X's", "artist": "Cigarettes After Sex", "audio": "res://songs/xs.mp3", "bpm": 90.0, "shift": 0, "custom": false},
+	{"id": "xs", "title": "X's", "artist": "Cigarettes After Sex", "audio": "res://songs/xs.mp3", "bpm": 133.0, "shift": 0, "custom": false},
 	{"id": "apocalypse", "title": "Apocalypse", "artist": "Cigarettes After Sex", "audio": "res://songs/apocalypse.mp3", "bpm": 95.0, "shift": 3, "custom": false},
 	{"id": "heavenly", "title": "Heavenly", "artist": "Cigarettes After Sex", "audio": "res://songs/heavenly.mp3", "bpm": 105.0, "shift": -6, "custom": false},
 	{"id": "touch", "title": "Touch", "artist": "Cigarettes After Sex", "audio": "res://songs/touch.mp3", "bpm": 96.0, "shift": -3, "custom": false},
-	{"id": "hentai", "title": "Hentai", "artist": "Cigarettes After Sex", "audio": "res://songs/hentai.mp3", "bpm":90.0, "shift": 0, "custom": false },
+	{"id": "hentai", "title": "Hentai", "artist": "Cigarettes After Sex", "audio": "res://songs/hentai.mp3", "bpm":126.0, "shift": 0, "custom": false },
 	{"id": "sunsetz", "title": "Sunsetz", "artist": "Cigarettes After Sex", "audio": "res://songs/sunsetz.mp3", "bpm": 76.0, "shift": 3, "custom": false},
 	{
 		"id": "chip",
@@ -102,6 +103,7 @@ func _ready() -> void:
 	music_player.volume_db = -40.0
 	add_child(music_player)
 	_fade_music(true)
+	extract_covers()
 
 
 func save_best() -> void:
@@ -144,6 +146,30 @@ func load_custom_songs() -> void:
 		if typeof(s) == TYPE_DICTIONARY and s.has("id") and s.has("audio") and FileAccess.file_exists(s["audio"]):
 			s["custom"] = true
 			custom_songs.append(s)
+			
+func extract_covers() -> void:
+	if not can_publish():
+		return
+	var dir := ProjectSettings.globalize_path("res://covers")
+	DirAccess.make_dir_recursive_absolute(dir)
+	for s in builtin_songs:
+		var audio: String = s.audio
+		if audio.get_extension().to_lower() != "mp3":
+			continue
+		var out := "%s/%s.png" % [dir, s.id]
+		if FileAccess.file_exists(out):
+			continue
+		var src := ProjectSettings.globalize_path(audio)
+		if not FileAccess.file_exists(src):
+			continue
+		var tags: Dictionary = AUDIO_TAGS.read_mp3(src)
+		var img: Image = tags["cover"]
+		if img == null:
+			continue
+		var side := mini(img.get_width(), img.get_height())
+		var square := img.get_region(Rect2i(int((img.get_width() - side) / 2.0), int((img.get_height() - side) / 2.0), side, side))
+		square.resize(256, 256, Image.INTERPOLATE_LANCZOS)
+		square.save_png(out)
 			
 func all_songs() -> Array:
 	var shipped := builtin_songs.filter(func(s): return ResourceLoader.exists(s.audio))
