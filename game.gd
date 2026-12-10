@@ -13,18 +13,19 @@ const MUSIC_DB := -14.0
 const AUDIO_TAGS := preload("res://audio_tags.gd")
 
 var builtin_songs := [
-	{"id": "xs", "title": "X's", "artist": "Cigarettes After Sex", "audio": "res://songs/xs.mp3", "bpm": 133.0, "shift": 0, "custom": false},
-	{"id": "apocalypse", "title": "Apocalypse", "artist": "Cigarettes After Sex", "audio": "res://songs/apocalypse.mp3", "bpm": 95.0, "shift": 3, "custom": false},
-	{"id": "heavenly", "title": "Heavenly", "artist": "Cigarettes After Sex", "audio": "res://songs/heavenly.mp3", "bpm": 105.0, "shift": -6, "custom": false},
-	{"id": "touch", "title": "Touch", "artist": "Cigarettes After Sex", "audio": "res://songs/touch.mp3", "bpm": 96.0, "shift": -3, "custom": false},
-	{"id": "hentai", "title": "Hentai", "artist": "Cigarettes After Sex", "audio": "res://songs/hentai.mp3", "bpm":126.0, "shift": 0, "custom": false },
-	{"id": "sunsetz", "title": "Sunsetz", "artist": "Cigarettes After Sex", "audio": "res://songs/sunsetz.mp3", "bpm": 76.0, "shift": 3, "custom": false},
+	{"id": "xs", "title": "X's", "artist": "Cigarettes After Sex", "audio": "res://songs/xs.mp3", "bpm": 133.0, "shift": 0, "stage": "rooftop", "custom": false},
+	{"id": "apocalypse", "title": "Apocalypse", "artist": "Cigarettes After Sex", "audio": "res://songs/apocalypse.mp3", "bpm": 95.0, "shift": 3, "stage": "rink", "custom": false},
+	{"id": "heavenly", "title": "Heavenly", "artist": "Cigarettes After Sex", "audio": "res://songs/heavenly.mp3", "bpm": 105.0, "shift": -6, "stage": "court", "custom": false},
+	{"id": "touch", "title": "Touch", "artist": "Cigarettes After Sex", "audio": "res://songs/touch.mp3", "bpm": 96.0, "shift": -3, "stage": "bedroom", "custom": false},
+	{"id": "hentai", "title": "Hentai", "artist": "Cigarettes After Sex", "audio": "res://songs/hentai.mp3", "bpm":126.0, "shift": 0, "stage": "rink", "custom": false },
+	{"id": "sunsetz", "title": "Sunsetz", "artist": "Cigarettes After Sex", "audio": "res://songs/sunsetz.mp3", "bpm": 76.0, "shift": 3, "stage": "rooftop", "custom": false},
 	{
 		"id": "chip",
 		"title": "16-Bit Beat Em All",
 		"artist": "idk",
 		"audio": "res://16-Bit Beat Em All _Clement Panchout.wav",
 		"bpm": 162.0,
+		"stage": "rink",
 		"custom": false,
 	},
 	{
@@ -42,6 +43,7 @@ var builtin_songs := [
 		"audio": "res://songs/Tame Impala - Borderline (Official Audio).mp3",
 		"bpm": 98.0,
 		"shift": 1,
+		"stage": "court",
 		"custom": false,
 	}
 ]
@@ -63,6 +65,7 @@ var volume := 1.0
 var offset_ms := 0
 var healthbar_enabled := true
 var guitar_sfx := true
+var menu_stage := "sunset"
 var cover_cache := {}
 var pending_import := ""
 var record_mode := false
@@ -315,6 +318,7 @@ func level() -> Dictionary:
 #	goto("res://main.tscn")
 
 func goto(path: String) -> void:
+	menu_stage = "Sunset"
 	get_tree().paused = false
 	_fade_music(path != "res://main.tscn")
 	get_tree().change_scene_to_file(path)
@@ -389,6 +393,7 @@ func make_button(text: String, callback: Callable) -> Button:
 func make_screen(parent: Control, title: String, title_size: int = 56) -> VBoxContainer:
 	var bg: Control = MENU_BG.new()
 	parent.add_child(bg)
+	bg.set("stage", menu_stage)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	
 	var center := CenterContainer.new()

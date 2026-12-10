@@ -10,6 +10,7 @@ const HOLD_POINTS := 100
 const MAX_HEALTH := 100.0
 const REC_SNAP := 0.25
 const SPIN_DISTANCE := 150.0
+const STAGES := preload("res://stages.gd")
 const SKY_TOP := Color("1b1340")
 const SKY_MID := Color("c0607a")
 const SKY_LOW := Color("ffb26b")
@@ -99,6 +100,7 @@ var pluck_sounds := []
 var strum_sound: AudioStreamPlayer
 var thwack_sound: AudioStreamPlayer
 var fail_sound: AudioStreamPlayer
+var stage := "sunset"
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -137,6 +139,8 @@ func _ready() -> void:
 		ps.pitch_scale = pitch
 	strum_sound.pitch_scale = pitch
 	fail_sound. pitch_scale = pitch
+	
+	stage = str(Game.current_song.get("stage", "sunset"))
 	
 	var star_rng := RandomNumberGenerator.new()
 	star_rng.seed = 7
@@ -819,6 +823,15 @@ func _draw_sparkle(center: Vector2, size: float, color: Color) -> void:
 	draw_colored_polygon(pts, color)
 	
 func _draw_background(heat: float) -> void:
+	if stage == "sunset":
+		_draw_sunset(heat)
+		return
+	STAGES.draw(self, stage, time, $Conductor.beat, heat)
+	var right_x := LEFT_X + LANE_W * 4
+	draw_rect(Rect2(-20, 0, LEFT_X + 20, 720), Color(0.08, 0.04, 0.16, 0.45))
+	draw_rect(Rect2(right_x, 0, 1300 - right_x, 720), Color(0.08, 0.04, 0.16, 0.45))
+	
+func _draw_sunset(heat: float) -> void:
 	var top := SKY_TOP.lerp(Color("3a1c9e"), heat * 0.5)
 	draw_polygon(
 		PackedVector2Array([Vector2(-20, -20), Vector2(1300, -20), Vector2(1300, 380), Vector2(-20, 380)]),
