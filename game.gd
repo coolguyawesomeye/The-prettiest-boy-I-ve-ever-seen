@@ -12,6 +12,12 @@ const INK := Color("3b2340")
 const MUSIC_DB := -14.0
 
 var builtin_songs := [
+	{"id": "xs", "title": "X's", "artist": "Cigarettes After Sex", "audio": "res://songs/xs.mp3", "bpm": 90.0, "shift": 0, "custom": false},
+	{"id": "apocalypse", "title": "Apocalypse", "artist": "Cigarettes After Sex", "audio": "res://songs/apocalypse.mp3", "bpm": 95.0, "shift": 3, "custom": false},
+	{"id": "heavenly", "title": "Heavenly", "artist": "Cigarettes After Sex", "audio": "res://songs/heavenly.mp3", "bpm": 105.0, "shift": -6, "custom": false},
+	{"id": "touch", "title": "Touch", "artist": "Cigarettes After Sex", "audio": "res://songs/touch.mp3", "bpm": 96.0, "shift": -3, "custom": false},
+	{"id": "hentai", "title": "Hentai", "artist": "Cigarettes After Sex", "audio": "res://songs/hentai.mp3", "bpm":90.0, "shift": 0, "custom": false },
+	{"id": "sunsetz", "title": "Sunsetz", "artist": "Cigarettes After Sex", "audio": "res://songs/sunsetz.mp3", "bpm": 76.0, "shift": 3, "custom": false},
 	{
 		"id": "chip",
 		"title": "16-Bit Beat Em All",
