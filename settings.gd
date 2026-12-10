@@ -3,6 +3,7 @@ extends Control
 var volume_label: Label
 var offset_label: Label
 var healthbar_btn: Button
+var guitar_btn: Button
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -46,6 +47,10 @@ func _ready() -> void:
 	box.add_child(healthbar_btn)
 	_update_healthbar_btn()
 	
+	guitar_btn = Game.make_button("", _toggle_guitar)
+	box.add_child(guitar_btn)
+	_update_guitar_btn()
+	
 	var back := Game.make_button("Back", _back)
 	box.add_child(back)
 	back.grab_focus()
@@ -66,6 +71,13 @@ func _toggle_healthbar() -> void:
 	
 func _update_healthbar_btn() -> void:
 	healthbar_btn.text = "Healthbar: " + ("ON" if Game.healthbar_enabled else "OFF")
+	
+func _toggle_guitar() -> void:
+	Game.guitar_sfx = not Game.guitar_sfx
+	_update_guitar_btn()
+	
+func _update_guitar_btn() -> void:
+	guitar_btn.text = "Guitar sounds: " + ("ON" if Game.guitar_sfx else "OFF")
 	
 func _back() -> void:
 	Game.save_settings()

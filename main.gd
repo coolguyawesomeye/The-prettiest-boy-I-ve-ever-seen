@@ -217,12 +217,14 @@ func _register(tier: String, lane: int) -> void:
 		if combo % 10 == 0:
 			pulse = 1.0
 			pulse_combo = combo
-			strum_sound.play()
+			if Game.guitar_sfx:
+				strum_sound.play()
 			shake = 8.0
 			for k in 4:
 				_burst(k, true)
 		flash[lane] = 1.0
-		pluck_sounds[lane].play()
+		if Game.guitar_sfx:
+			pluck_sounds[lane].play()
 		if tier == "PERFECT":
 			thwack_sound.play()
 		effects.append({"lane": lane, "t": 0.0})
@@ -594,7 +596,8 @@ func _complete_hold(i: int) -> void:
 	score += int(note.len * HOLD_POINTS)
 	_burst(i, true)
 	effects.append({"lane": i, "t": 0.0})
-	strum_sound.play()
+	if Game.guitar_sfx:
+		strum_sound.play()
 	_change_health(2.0)
 	
 func _drop_hold(i: int) -> void:
@@ -708,7 +711,8 @@ func _record_input(event: InputEvent) -> void:
 		var action := str(lane + 1)
 		if event.is_action_pressed(action):
 			rec_down[lane] = $Conductor.beat
-			pluck_sounds[lane].play()
+			if Game.guitar_sfx:
+				pluck_sounds[lane].play()
 		elif event.is_action_released(action) and rec_down.has(lane):
 			_finish_rec_note(lane)
 			

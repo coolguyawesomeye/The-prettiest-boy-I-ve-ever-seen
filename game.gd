@@ -9,6 +9,7 @@ const SONG_FILES_DIR := "user://songs"
 const MENU_BG := preload("res://menu_bg.gd")
 const CREAM := Color("fff4e0")
 const INK := Color("3b2340")
+const MUSIC_DB := -14.0
 
 var builtin_songs := [
 	{
@@ -54,10 +55,13 @@ var recording := false
 var volume := 1.0
 var offset_ms := 0
 var healthbar_enabled := true
+var guitar_sfx := true
 var cover_cache := {}
 var pending_import := ""
 var record_mode := false
 var click_player : AudioStreamPlayer
+var music_player :AudioStreamPlayer
+var music_tween : Tween
 
 
 func _load_cfg() -> ConfigFile:
@@ -76,6 +80,7 @@ func _ready() -> void:
 	volume = cfg.get_value("settings", "volume", 1.0)
 	offset_ms = cfg.get_value("settings", "offset_ms", 0)
 	healthbar_enabled = cfg.get_value("settings", "healthbar_enabled", true)
+	guitar_sfx = cfg.get_value("settings", "guitar_sfx", true)
 	apply_volume()
 	load_custom_songs()
 	
@@ -83,6 +88,14 @@ func _ready() -> void:
 	click_player.stream = load("res://ui_click.wav")
 	click_player.volume_db = -8.0
 	add_child(click_player)
+	
+	var theme: AudioStreamOggVorbis = load("res://menu_theme.ogg")
+	theme.loop = true
+	music_player = AudioStreamPlayer.new()
+	music_player.stream = theme
+	music_player.volume_db = -40.0
+	add_child(music_player)
+	_fade_music(true)
 
 
 func save_best() -> void:
@@ -98,6 +111,7 @@ func save_settings() -> void:
 	cfg.set_value("settings", "volume", volume)
 	cfg.set_value("settings", "offset_ms", offset_ms)
 	cfg.set_value("settings", "healthbar_enabled", healthbar_enabled)
+	cfg.set_value("settings", "guitar_sfx", guitar_sfx)
 	cfg.save(SAVE_PATH)
 	
 func forget_scores(key: String) -> void:
@@ -270,6 +284,7 @@ func level() -> Dictionary:
 
 func goto(path: String) -> void:
 	get_tree().paused = false
+	_fade_music(path != "res://main.tscn")
 	get_tree().change_scene_to_file(path)
 
 func generate_notes(lvl: Dictionary, end_beat: float) -> Array:
@@ -546,3 +561,16 @@ func _panel_style() -> StyleBoxFlat:
 	
 func _click() -> void:
 	click_player.play()
+
+func _fade_music(on: bool) -> void:
+	if music_tween != null and music_tween.is_valid():
+		music_tween.kill()
+	music_tween = create_tween()
+	if on:
+		if not music_player.playing:
+			music_player.volume_db = -40.0
+			music_player.play()
+		music_tween.tween_property(music_player, "volume_db", MUSIC_DB, 1.2)
+	else:
+		music_tween.tween_property(music_player, "volume_db", -40.0, 0.6)
+		music_tween.tween_callback(music_player.stop)
