@@ -42,6 +42,7 @@ func _ready() -> void:
 			"spin": rng.randf_range(-0.4, 0.4),
 			"phase": rng.randf_range(0.0, TAU),
 		})
+	add_child(preload("res://skate_cameo.gd"). new())
 
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
