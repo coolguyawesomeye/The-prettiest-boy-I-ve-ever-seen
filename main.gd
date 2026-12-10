@@ -95,6 +95,10 @@ var sparks := []
 var stars := []
 var shake := 0.0
 var time := 0.0
+var pluck_sounds := []
+var strum_sound: AudioStreamPlayer
+var thwack_sound: AudioStreamPlayer
+var fail_sound: AudioStreamPlayer
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -122,6 +126,17 @@ func _ready() -> void:
 		
 	hit_sound = _make_sfx("res://hit.wav")
 	miss_sound = _make_sfx("res://miss.wav")
+	for k in 4:
+		pluck_sounds.append(_make_sfx("res://pluck%d.wav" % (k + 1), 0.0))
+	strum_sound = _make_sfx("res://strum.wav", -2.0)
+	thwack_sound = _make_sfx("res://thwack.wav", -6.0)
+	fail_sound = _make_sfx("res://fail.wav", 0.0)
+	
+	var pitch := pow(2.0, int(Game.current_song.get("shift", 0)) / 12.0)
+	for ps in pluck_sounds:
+		ps.pitch_scale = pitch
+	strum_sound.pitch_scale = pitch
+	fail_sound. pitch_scale = pitch
 	
 	var star_rng := RandomNumberGenerator.new()
 	star_rng.seed = 7
@@ -175,10 +190,12 @@ func _process(delta: float) -> void:
 	if not finished and (notes.all(func(l): return l.is_empty()) or not $Conductor.playing):
 		_finish()
 
-func _make_sfx(path: String) -> AudioStreamPlayer:
+
+func _make_sfx(path: String, db: float = 6.0) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = load(path)
-	p.volume_db = 6.0
+	p.volume_db = db
+	p.max_polyphony = 4
 	add_child(p)
 	return p
 
@@ -200,11 +217,14 @@ func _register(tier: String, lane: int) -> void:
 		if combo % 10 == 0:
 			pulse = 1.0
 			pulse_combo = combo
+			strum_sound.play()
 			shake = 8.0
 			for k in 4:
 				_burst(k, true)
 		flash[lane] = 1.0
-		hit_sound.play()
+		pluck_sounds[lane].play()
+		if tier == "PERFECT":
+			thwack_sound.play()
 		effects.append({"lane": lane, "t": 0.0})
 		_burst(lane, tier == "PERFECT")
 	
@@ -264,8 +284,8 @@ func _draw_piece(lane: int, y: float, dim: bool = false, spin: bool = true) -> v
 	
 	for c in cells:
 		var r = Rect2(Vector2(c) * CELL - Vector2(w, h) * CELL / 2.0, Vector2(CELL,CELL)).grow(-1)
+		draw_rect(r.grow(4), Color(color, 0.18))
 		draw_rect(r, color)
-		draw_rect(r, Color.WHITE, false, 2)
 		draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.4)), Color(1, 1, 1, 0.28))
 		draw_rect(r, Color(1, 1, 1, 0.85), false, 2)
 		
@@ -574,7 +594,7 @@ func _complete_hold(i: int) -> void:
 	score += int(note.len * HOLD_POINTS)
 	_burst(i, true)
 	effects.append({"lane": i, "t": 0.0})
-	hit_sound.play()
+	strum_sound.play()
 	_change_health(2.0)
 	
 func _drop_hold(i: int) -> void:
@@ -642,6 +662,7 @@ func _change_health(amount: float) -> void:
 func _fail() -> void:
 	finished = true
 	$Conductor.stop()
+	fail_sound.play()
 	var pct := int(100.0 * judged / maxi(total_notes, 1))
 	_show_overlay("FAILED", "Score: %d\nYou made it %d%% of the way through" % [score, pct], [
 		["Retry", _restart],
@@ -687,7 +708,7 @@ func _record_input(event: InputEvent) -> void:
 		var action := str(lane + 1)
 		if event.is_action_pressed(action):
 			rec_down[lane] = $Conductor.beat
-			hit_sound.play()
+			pluck_sounds[lane].play()
 		elif event.is_action_released(action) and rec_down.has(lane):
 			_finish_rec_note(lane)
 			

@@ -29,7 +29,8 @@ var builtin_songs := [
 		"title": "Borderline",
 		"artist": "Tame Impala",
 		"audio": "res://songs/Tame Impala - Borderline (Official Audio).mp3",
-		"bpm": 98,
+		"bpm": 98.0,
+		"shift": 1,
 		"custom": false,
 	}
 ]
