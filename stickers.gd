@@ -131,3 +131,45 @@ static func _draw_pick(c: CanvasItem, u: bool) -> void:
 	c.draw_line(Vector2(-10, -8), Vector2(10, -8), hi, 2.0)
 	c.draw_line(Vector2(-7, -2), Vector2(7, -2), hi, 2.0)
 	
+static func _draw_white_chocolate(c: CanvasItem, u: bool) -> void:
+	var bar := _tint(Color("fff3d6"), u)
+	var line := _tint(Color("d9c096"), u)
+	var wrap := _tint(Color("c77dff"), u)
+	c.draw_rect(Rect2(-24, -28, 48, 56), bar)
+	c.draw_rect(Rect2(-24, -28, 48, 56), line, false, 2.0)
+	c.draw_line(Vector2(0, -26), Vector2(0, 12), line, 2.0)
+	for y in [-14.0, 0.0]:
+		c.draw_line(Vector2(-22, y), Vector2(22, y), line, 2.0)
+	c.draw_colored_polygon(
+		PackedVector2Array([Vector2(-26, 8), Vector2(26, 4), Vector2(26, 30), Vector2(-26, 30)]),
+		wrap)
+		
+static func _draw_comb(c: CanvasItem, u: bool) -> void:
+	var col := _tint(Color("ffb26b"), u)
+	c.draw_rect(Rect2(-28, -14, 56, 10), col)
+	for i in 10:
+		var x := -24.0 + i * 5.3
+		c.draw_line(Vector2(x, -4), Vector2(x, 18), col, 2.5)
+		
+static func _draw_pencil(c: CanvasItem, u: bool) -> void:
+	c.draw_set_transform(Vector2.ZERO, -0.55)
+	c.draw_rect(Rect2(-26, -6, 10, 12), _tint(Color("ff7ab0"), u))
+	c.draw_rect(Rect2(-16, -6, 6, 12), _tint(Color("c8ccd4"), u))
+	c.draw_rect(Rect2(-10, -6, 30, 12), _tint(Color("ffd166"), u))
+	c.draw_colored_polygon(
+		PackedVector2Array([Vector2(20, -6), Vector2(32, 0), Vector2(20, 6)]),
+		_tint(Color("f5d7b0"), u))
+	c._draw_colored_polygon(
+		PackedVector2Array([Vector2(28, -2), Vector2(33, 0), Vector2(28, 2)]),
+		_tint(Color("2b2338"), u))
+	c._draw_set_transform(Vector2.ZERO)
+	
+static func _draw_gem(c: CanvasItem, u: bool, t: float) -> void:
+	var outer := _tint(Color("4cc9f0").lerp(Color("c77dff"), 0.5 + 0.5 * sin(t * 2.0)), u)
+	var inner := _tint(Color("9ee37d").lerp(Color("ffd166"), 0.5 + 0.5 * cos(t * 2.0)), u)
+	var pts := PackedVector2Array([Vector2(0, -28), Vector2(22, 0), Vector2(0, 28), Vector2(-22, 0)])
+	c.draw_colored_polygon(pts, outer)
+	c.draw_colored_polygon(
+		PackedVector2Array([Vector2(0, -14), Vector2(11, 0), Vector2(0, 14), Vector2(-11, 0)]),
+		inner)
+	c.draw_polyline(pts, _tint(CREAM, u), 2.0)
