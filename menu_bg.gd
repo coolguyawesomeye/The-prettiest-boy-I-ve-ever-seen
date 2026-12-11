@@ -4,6 +4,7 @@ const SKY_TOP := Color("1b1340")
 const SKY_MID := Color("c0607a")
 const SKY_LOW := Color("ffb36b")
 const CREAM := Color("fff4e0")
+const STAGES := preload("res://stages.gd")
 const ELEMENTS := [
 	Color("ff7a45"),
 	Color("4cc9f0"),
@@ -17,6 +18,7 @@ const ELEMENTS := [
 var time := 0.0
 var stars := []
 var doodles := []
+var stage := "sunset"
 
 
 
@@ -63,6 +65,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	if stage != "sunset":
+		STAGES.draw(self, stage, time, time * 1.6, 0.0)
+		return
 	var w := size.x
 	var h := size.y
 	draw_polygon(

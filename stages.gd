@@ -19,7 +19,9 @@ static func draw(c: CanvasItem, kind: String, t: float, beat: float, heat: float
 		"rink":
 			_rink(c, t, beat)
 		"bedroom":
-				_bedroom(c, t, beat)
+			_bedroom(c, t, beat)
+		"rooftop":
+			_rooftop(c, t, beat)
 		_:
 			_sky(c, Color("1b1340"), Color("c0607a"), Color("ffb26b"), 0.55)
 	if heat > 0.0:
@@ -106,7 +108,8 @@ static func _rink(c: CanvasItem, t: float, beat: float) -> void:
 		var fy := 440.0 + 280.0 * pow(i / 7.0, 2.0)
 		c.draw_line(Vector2(0,fy), Vector2(W, fy), Color("4cc9f0", 0.2), 2.0)
 	c.draw_line(Vector2(640, 0), Vector2(640, 78), Color(CREAM, 0.5), 2.0)
-	c.draw_circle(ball, 70.0 + pulse * 6.0, Color(1.0, 0.9, 1.0, 0.8))
+	c.draw_circle(ball, 70.0 + pulse * 6.0, Color(1.0, 0.9, 1.0, 0.08))
+	c.draw_circle(ball, 52.0, Color("9aa0c8"))
 	var yy := -42.0
 	while yy <= 42.0:
 		var hw := sqrt(52.0 * 52.0 - yy * yy)
@@ -175,3 +178,43 @@ static func _bedroom(c: CanvasItem, t: float, beat: float) -> void:
 		c.draw_line(Vector2(540, 652 + k * 8), Vector2(690, 646 + k * 8), Color(0.23, 0.14, 0.25, 0.35), 1.5)
 	c.draw_line(Vector2(730, 660), Vector2(800, 640), Color("ffc857"), 6.0)
 	c.draw_line(Vector2(730, 660), Vector2(722, 662), Color("3b2340"), 5.0)
+static func _skyline(c: CanvasItem, t: float, sd: float, col: Color, base_y: float, min_h: float, max_h: float, wins: bool) -> void:
+	var i := 0
+	var x := -20.0
+	while x < W:
+		var w := 50.0 + _h(sd + i, 1.0) * 50.0
+		var h := min_h + _h(sd + i, 2.0) * (max_h - min_h)
+		c.draw_rect(Rect2(x, base_y - h, w, h + 200.0), col)
+		if wins:
+			var wy := base_y - h + 14.0
+			while wy < base_y - 12.0:
+				var wx := x + 8.0
+				while wx < x + w - 12.0:
+					if _h(wx * 0.37 + sd, wy * 0.21 + floor(t * 0.15)) > 0.62:
+						c.draw_rect(Rect2(wx, wy, 6.0, 8.0), Color("ffd98a", 0.75))
+					wx += 14.0
+				wy += 18.0
+		x += w + 4.0
+		i += 1
+		
+static func _rooftop(c: CanvasItem, t: float, beat: float) -> void:
+	var pulse := 1.0 - fposmod(beat, 1.0)
+	_sky(c, Color("241a52"), Color("d9608a"), Color("ffb26b"), 0.6)
+	for k in 30:
+		c.draw_circle(Vector2(_h(k, 1.0) * W, _h(k, 2.0) * 260.0), 1.5, Color(CREAM, 0.25 + 0.4 * (0.5 + 0.5 * sin(t * 2.0 + k))))
+	_sun(c, Vector2(640, 450), 120.0, pulse)
+	_skyline(c, t, 1.0, Color("6a3a6e"), 470.0, 40.0, 150.0, false)
+	_skyline(c, t, 7.0, Color("2b1a3a"), 560.0, 100.0, 260.0, true)
+	for k in 3:
+		var bx := fposmod(t * 28.0 + k * 420.0, W + 100.0) - 50.0
+		var by := 200.0 + k * 45.0 + sin(t * 2.0 + k) * 10.0
+		var wing := sin(t * 9.0 + k) * 5.0
+		c.draw_line(Vector2(bx, by), Vector2(bx - 9.0, by - 3.0 + wing), Color("2b1a3a"), 2.0)
+		c.draw_line(Vector2(bx, by), Vector2(bx + 9.0, by - 3.0 + wing), Color("2b1a3a"), 2.0)
+	c.draw_rect(Rect2(0, 585, W, H - 585.0), Color("1c1126"))
+	c.draw_line(Vector2(0, 585), Vector2(W, 585), Color(CREAM, 0.25), 3.0)
+	c.draw_line(Vector2(0, 520), Vector2(W, 520), Color(CREAM, 0.3), 3.0)
+	var rx := 0.0
+	while rx <= W:
+		c.draw_line(Vector2(rx, 520), Vector2(rx, 585), Color(CREAM, 0.3), 3.0)
+		rx += 70.0

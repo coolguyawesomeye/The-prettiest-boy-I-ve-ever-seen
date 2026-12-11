@@ -18,6 +18,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	song = Game.current_song
 	
+	Game.menu_stage = str(song.get("stage", "sunset"))
 	var box := Game.make_screen(self, song.title, 44)
 	
 	cover_holder = CenterContainer.new()
