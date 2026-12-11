@@ -155,3 +155,89 @@ static func _image_from_bytes(bytes: PackedByteArray) -> Image:
 	if err != OK:
 		return null
 	return img
+
+static func read_tags(path: String) -> Dictionary:
+	match path.get_extension().to_lower():
+		"mp3":
+			return read_mp3(path)
+		"flac":
+			return read_flac(path)
+		_:
+			return {"title": "", "artist": "", "bpm": 0.0, "cover": null}
+			
+static func read_flac(path: String) -> Dictionary:
+	var result := {"title": "", "artist": "", "bpm": 0.0, "cover": null}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return result
+	if f.get_buffer(4).get_string_from_ascii() != "fLaC":
+		f.close()
+		return result
+		
+	while not f.eof_reached():
+		var header := f.get_buffer(4)
+		if header.size() < 4:
+			break
+		var is_last := (header[0] & 0x80) != 0
+		var block_type := header[0] & 0x7F
+		var block_len := (header[1] << 16) | (header[2] << 8) | header[3]
+		
+		if block_type == 4:
+			var data := f.get_buffer(block_len)
+			if data.size() >= 8:
+				var pos := 4 + _le32(data, 0)
+				if pos + 4 <= data.size():
+					var count := _le32(data, pos)
+					pos += 4
+					for k in count:
+						if pos + 4 > data.size():
+							break
+						var c_len := _le32(data, pos)
+						pos += 4
+						if c_len < 0 or pos + c_len > data.size():
+							break
+						var entry := data.slice(pos, pos + c_len).get_string_from_utf8()
+						pos += c_len
+						var eq := entry.find("=")
+						if eq > 0:
+							var key := entry.substr(0, eq).to_upper()
+							var val := entry.substr(eq + 1).strip_edges()
+							match key:
+								"TITLE":
+									if result["title"] == "":
+										result["title"] = val
+								"ARTIST":
+									if result["artist"] == "":
+										result["artist"] = val
+								"BPM", "TEMPO":
+									if result["bpm"] == 0.0:
+										result["bpm"] = float(val)
+										
+		elif block_type == 6:
+			var data := f.get_buffer(block_len)
+			if data.size() >= 32:
+				var pos := 0
+				var pic_type := _be32(data, pos)
+				pos += 4
+				var mime_len := _be32(data, pos)
+				pos += 4 + mime_len
+				if pos + 4 <= data.size():
+					var desc_len := _be32(data, pos)
+					pos += 4 + desc_len + 16
+					if pos + 4 <= data.size():
+						var pic_len := _be32(data, pos)
+						pos += 4
+						if pic_len > 0 and pos + pic_len <= data.size():
+							var img := _image_from_bytes(data.slice(pos, pos + pic_len))
+							if img != null and (pic_type == 3 or result["cover"] == null):
+								result["cover"] = img
+		else:
+			f.seek(f.get_position() + block_len)
+				
+		if is_last:
+			break
+	f.close()
+	return result
+	
+static func _le32(d: PackedByteArray, at: int) -> int:
+	return d[at] | (d[at + 1] << 8) | (d[at + 2] << 16) | (d[at + 3] << 24)

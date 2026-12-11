@@ -21,9 +21,7 @@ func _ready() -> void:
 		Game.goto("res://menu.tscn")
 		return
 		
-	var tags := {"title": "", "artist": "", "bpm": 0.0, "cover": null}
-	if path.get_extension().to_lower() == "mp3":
-		tags = AudioTags.read_mp3(path)
+	var tags : Dictionary = AudioTags.read_tags(path)
 		
 	var title: String = tags["title"]
 	if title == "":

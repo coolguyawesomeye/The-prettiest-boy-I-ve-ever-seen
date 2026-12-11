@@ -76,17 +76,29 @@ static func _court(c: CanvasItem, t: float, beat: float) -> void:
 	c.draw_line(Vector2(net_l, net_top), Vector2(net_r, net_top), Color(CREAM, 0.9), 4.0)
 	c.draw_line(Vector2(net_l, net_top - 8.0), Vector2(net_l, net_y + 6.0), Color(CREAM, 0.9), 5.0)
 	c.draw_line(Vector2(net_r, net_top - 8.0), Vector2(net_r, net_y + 6.0), Color(CREAM, 0.9), 5.0)
-	var cycle := int(floor(t * 0.25))
-	var dir := 1.0 if cycle % 2 == 0 else -1.0
-	var u := fposmod(t * 0.25, 1.0)
-	var sx := lerpf(150.0, 1130.0, u) if dir > 0.0 else lerpf(1130.0, 150.0, u)
-	var sy := 360.0 - sin(u * PI) * 170.0
-	var p := Vector2(sx, sy)
-	var d := Vector2(dir, 1.0)
+	var rally := [
+		[Vector2(260.0, 615.0), Vector2(820.0, 458.0)],
+		[Vector2(820.0, 458.0), Vector2(990.0, 615.0)],
+		[Vector2(990.0, 615.0), Vector2(460.0, 458.0)],
+		[Vector2(460.0, 458.0), Vector2(260.0, 615.0)],
+	]
+	var cycle := int(floor(t * 0.35)) % rally.size()
+	var u := fposmod(t * 0.35, 1.0)
+	var from_pt: Vector2 = rally[cycle][0]
+	var to_pt: Vector2 = rally[cycle][1]
+	var ground := from_pt.lerp(to_pt, u)
+	var arc_h := 185.0
+	var p := Vector2(ground.x, ground.y - sin(u * PI) * arc_h)
+	var vel := (to_pt - from_pt) + Vector2(0.0, -cos(u * PI) * arc_h * PI)
+	var sc := lerpf(0.65, 1.25, clampf((ground.y - 445.0) / (H - 445.0), 0.0, 1.0))
+	
+	c.draw_circle(ground, 9.0 * sc, Color(0.0, 0.0, 0.0, 0.22))
+	c.draw_set_transform(p, vel.angle(), Vector2(sc, sc))
 	c.draw_colored_polygon(
-		PackedVector2Array([p + Vector2(-2, -5) * d, p + Vector2(-22, -11) * d, p + Vector2(-22, 11) * d, p + Vector2(-2, 5) * d]),
-		Color(CREAM, 0.9))
-	c.draw_circle(p, 7.0, Color("ffd166"))
+		PackedVector2Array([Vector2(-2, -5), Vector2(-22, -11), Vector2(-22, 11), Vector2(-2, 5)]),
+		Color(CREAM, 0.92))
+	c.draw_circle(Vector2.ZERO, 7.0, Color("ffd166"))
+	c.draw_set_transform(Vector2.ZERO)
 
 static func _rink(c: CanvasItem, t: float, beat: float) -> void:
 	var pulse := 1.0 - fposmod(beat, 1.0)

@@ -112,6 +112,13 @@ func _ready() -> void:
 	px_per_beat = lvl.px_per_beat
 	
 	var stream = Game.load_stream(lvl.audio)
+	if stream == null:
+		finished = true
+		set_process(false)
+		_show_overlay("AUDIO ERROR", "Could not load this audio file.\n(.flac needs the Xiph Audio Streams addon or ffmpeg installed.)", [
+			["Back to charts", _go_levels],
+			["Main menu", _quit_to_menu]
+		])
 	$Conductor.stream = stream
 	$Conductor.bpm = bpm
 	

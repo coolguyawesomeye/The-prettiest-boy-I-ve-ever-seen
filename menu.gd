@@ -33,7 +33,7 @@ func _ask_custom() -> void:
 	ask_dialog.popup_centered(Vector2i(520, 170))
 
 func _import_song() -> void:
-	Game.pick_file(self, "*.mp3, *.ogg ; Audio files", _on_file_picked)
+	Game.pick_file(self, "*.mp3, *.ogg, *.flac ; Audio files", _on_file_picked)
 	
 func _on_file_picked(path: String) -> void:
 	Game.pending_import = path

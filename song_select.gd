@@ -106,7 +106,7 @@ func _pick(song: Dictionary) -> void:
 		Game.goto("res://chart_select.tscn")
 		
 func _add_song() -> void:
-	Game.pick_file(self, "*.mp3, *.ogg ; Audio files", _on_file_picked)
+	Game.pick_file(self, "*.mp3, *.ogg, *.flac ; Audio files", _on_file_picked)
 	
 func _on_file_picked(path: String) -> void:
 	Game.pending_import = path
