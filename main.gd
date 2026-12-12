@@ -102,6 +102,9 @@ var strum_sound: AudioStreamPlayer
 var thwack_sound: AudioStreamPlayer
 var fail_sound: AudioStreamPlayer
 var stage := "sunset"
+var level_name := ""
+var touch_lanes := {}
+var hud_layer: CanvasLayer = null
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -109,6 +112,7 @@ func _ready() -> void:
 	$Conductor.process_mode = Node.PROCESS_MODE_PAUSABLE
 	
 	var lvl: Dictionary = Game.level()
+	level_name = str(lvl.get("name", "Recording"))
 	bpm = lvl.bpm
 	px_per_beat = lvl.px_per_beat
 	
@@ -163,6 +167,8 @@ func _ready() -> void:
 		})
 	
 	
+	if Game.mobile_mode:
+		_make_mobile_hud()
 	$Conductor.play()
 
 
@@ -325,7 +331,13 @@ func _draw() -> void:
 		var x = LEFT_X + LANE_W * i
 		draw_line(Vector2(x, 0), Vector2(x, 720), Color(1, 1, 1, 0.35))
 		if i < 4:
-			draw_string(font, Vector2(x, JUDGE_Y + 50), str(i+1), HORIZONTAL_ALIGNMENT_CENTER, LANE_W, 32, LANE_COLORS[i])
+			if Game.mobile_mode:
+				var pad_col: Color = LANE_COLORS[i]
+				pad_col.a = 0.45 if _is_lane_touched(i) else 0.14
+				draw_rect(Rect2(x + 4, JUDGE_Y + 8, LANE_W - 8, 720 - JUDGE_Y - 16), pad_col)
+				draw_rect(Rect2(x + 4, JUDGE_Y + 8, LANE_W - 8, 720 - JUDGE_Y - 16), Color(LANE_COLORS[i], 0.5), false, 2.0)
+			else:
+				draw_string(font, Vector2(x, JUDGE_Y + 50), str(i+1), HORIZONTAL_ALIGNMENT_CENTER, LANE_W, 32, LANE_COLORS[i])
 	var line_a := Vector2(LEFT_X, JUDGE_Y)
 	var line_b := Vector2(LEFT_X + LANE_W * 4, JUDGE_Y)
 	var beat_glow := 1.0 - fposmod($Conductor.beat, 1.0)
@@ -371,7 +383,7 @@ func _draw() -> void:
 			draw_string(font, Vector2(LEFT_X, 515), timing_text, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 24, Color(1, 1, 1, jc.a))
 		
 	var white_dim = Color(1, 1, 1, 0.6)
-	draw_string(font, Vector2(0, 80), Game.level().name, HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 36, Color("ffd166"))
+	draw_string(font, Vector2(0, 80), level_name, HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 36, Color("ffd166"))
 	draw_string(font, Vector2(0, 240), "SCORE", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, white_dim)
 	draw_string(font, Vector2(0, 305), str(score), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64,Color.WHITE)
 	draw_string(font, Vector2(0, 370), "Rally: " + str(combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 32, Color("ffd166"))
@@ -388,7 +400,8 @@ func _draw() -> void:
 		draw_rect(Rect2(70, 485, 300, 22), Color(0, 0, 0, 0.5))
 		draw_rect(Rect2(70, 485, 300 * hp, 22), hp_color)
 		draw_rect(Rect2(70, 485, 300, 22), Color.WHITE, false, 2)
-	draw_string(font, Vector2(0, 690), "ESC - pause    R - restart", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 20, Color(1, 1, 1, 0.4))
+	var hint_text := "Tap II to pause" if Game.mobile_mode else "ESC - pause    R - restart"
+	draw_string(font, Vector2(0, 690), hint_text, HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 20, Color(1, 1, 1, 0.4))
 	
 	draw_string(font, Vector2(right_x, 240), "ACCURACY", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, white_dim)
 	draw_string(font, Vector2(right_x, 305), "%.1f%%" % _accuracy_so_far(), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color.WHITE)
@@ -403,6 +416,45 @@ func _draw() -> void:
 	#if combo > 1:
 		#draw_string(font,Vector2(right_x, 280), "COMBO", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, Color(1, 1, 1, 0.6))
 		#draw_string(font, Vector2(right_x, 340), str(combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color("ffd166"))
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if not finished:
+			_toggle_pause()
+	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if not finished and not recording and not get_tree().paused and not resuming:
+			_toggle_pause()
+			
+func _make_mobile_hud() -> void:
+	hud_layer = CanvasLayer.new()
+	hud_layer.layer = 5
+	add_child(hud_layer)
+	var pause_btn := Game.make_button("II", _toggle_pause)
+	pause_btn.custom_minimum_size = Vector2(76, 56)
+	pause_btn.position = Vector2(24, 18)
+	hud_layer.add_child(pause_btn)
+	var restart_btn := Game.make_button("↻", _restart)
+	restart_btn.custom_minimum_size = Vector2(76, 56)
+	restart_btn.position = Vector2(112, 18)
+	hud_layer.add_child(restart_btn)
+	if recording:
+		var done_btn := Game.make_button("Finish", _end_recording)
+		done_btn.custom_minimum_size = Vector2(140, 56)
+		done_btn.position = Vector2(1116, 18)
+		hud_layer.add_child(done_btn)
+		
+func _lane_from_pos(screen_pos: Vector2) -> int:
+	var local_pos := get_canvas_transform().affine_inverse() * screen_pos
+	if local_pos.x < LEFT_X + LANE_W:
+		return 0
+	elif local_pos.x < LEFT_X + LANE_W * 2:
+		return 1
+	elif local_pos.x < LEFT_X + LANE_W * 3:
+		return 2
+	return 3
+	
+func _is_lane_touched(lane: int) -> bool:
+	return lane in touch_lanes.values()
+		
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.pressed and not event.echo and event.keycode == KEY_R:
 		_restart()
@@ -435,6 +487,7 @@ func _toggle_pause() -> void:
 	if get_tree().paused:
 		_resume()
 	else:
+		touch_lanes.clear()
 		get_tree().paused = true
 		$Conductor.stream_paused = true
 		_show_overlay("PAUSED", "", [
@@ -526,6 +579,8 @@ func _finish() -> void:
 
 func _show_overlay(title: String, body: String, buttons: Array, with_volume: bool = false, with_name: bool = false) -> void:
 	_close_overlay()
+	if hud_layer != null:
+		hud_layer.visible = false
 	overlay = CanvasLayer.new()
 	overlay.layer = 10
 	add_child(overlay)
@@ -574,13 +629,16 @@ func _show_overlay(title: String, body: String, buttons: Array, with_volume: boo
 		if first == null:
 			first = btn
 	if name_edit != null:
-		name_edit.grab_focus()
-		name_edit.select_all()
-	else:
+		if not Game.mobile_mode:
+			name_edit.grab_focus()
+			name_edit.select_all()
+	elif not Game.mobile_mode and first != null:
 		first.grab_focus()
 
 func _close_overlay() -> void:
-	if overlay !=null:
+	if hud_layer != null:
+		hud_layer.visible = true
+	if overlay != null:
 		overlay.queue_free()
 		overlay = null
 
@@ -626,7 +684,7 @@ func _update_hold (i: int) -> void:
 	
 	if now >= end_beat:
 		_complete_hold(i)
-	elif not Input.is_action_pressed(str(i+1)):
+	elif not Input.is_action_pressed(str(i+1)) and not _is_lane_touched(i):
 		if now >= end_beat - HOLD_SLACK:
 			_complete_hold(i)
 		else:
@@ -739,7 +797,7 @@ func _stars(acc: float) -> int:
 func _process_recording(delta: float) -> void:
 	queue_redraw()
 	for i in 4:
-		if Input.is_action_pressed(str(i + 1)):
+		if Input.is_action_pressed(str(i + 1)) or _is_lane_touched(i):
 			flash[i] = 1.0
 		else:
 			flash[i] = maxf(flash[i] - delta * 4.0, 0.0)

@@ -8,4 +8,5 @@ var beat := 0.0
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(_delta: float) -> void:
 	if playing:
+		var pos := get_playback_position() + AudioServer.get_time_since_last_mix()
 		beat = (get_playback_position() -Game.offset_ms / 1000.0) * bpm / 60.0
