@@ -15,8 +15,11 @@ func _ready() -> void:
 	var play := Game.make_button("Play", func(): Game.goto("res://song_select.tscn"))
 	box.add_child(play)
 	box.add_child(Game.make_button("Create a chart", _ask_custom))
+	box.add_child(Game.make_button("Stickers", func(): Game.goto("res://sticker_book.tscn")))
 	box.add_child(Game.make_button("Settings", func(): Game.goto("res://settings.tscn")))
+	box.add_child(Game.make_button("Credits", func(): Game.goto("res://credits.tscn")))
 	box.add_child(Game.make_button("Quit", func(): get_tree().quit()))
+	box.add_child(Game.make_label("made by unc, for J", 15, Color(1, 1, 1, 0.38)))
 	play.grab_focus()
 	
 	ask_dialog = ConfirmationDialog.new()

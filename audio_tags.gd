@@ -61,7 +61,7 @@ static func read_mp3(path: String) -> Dictionary:
 	return result
 	
 static func _synchsafe(d: PackedByteArray, at: int) -> int:
-	return ((d[at] & 0x7F) << 21) | ((d[at + 1]) << 14) | ((d[at + 2] & 0x7F) << 7) | (d[at + 3] & 0x7F)
+	return ((d[at] & 0x7F) << 21) | ((d[at + 1] & 0x7F) << 14) | ((d[at + 2] & 0x7F) << 7) | (d[at + 3] & 0x7F)
 	
 static func _be32(d: PackedByteArray, at: int) -> int:
 	return (d[at] << 24) | (d[at + 1] << 16) | (d[at + 2] << 8) | d[at + 3]

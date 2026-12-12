@@ -9,6 +9,7 @@ var title_edit: LineEdit
 var artist_edit: LineEdit
 var bpm_edit: SpinBox
 var cover_holder: CenterContainer
+var stage_option: OptionButton
 var cover_status: Label
 var error_label: Label
 var ask_dialog: ConfirmationDialog
@@ -43,6 +44,12 @@ func _ready() -> void:
 	bpm_edit.step = 0.1
 	bpm_edit.value = tags["bpm"] if tags["bpm"] > 0.0 else 120.0
 	box.add_child(_row("BPM", bpm_edit))
+	
+	stage_option = OptionButton.new()
+	for s in Game.STAGES_LIST:
+		stage_option.add_item(Game.STAGE_NAMES[s])
+	stage_option.item_selected.connect(_on_stage_selected)
+	box.add_child(_row("Theme", stage_option))
 	
 	var cover_row := HBoxContainer.new()
 	cover_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -139,13 +146,21 @@ func _add() -> void:
 	var title := title_edit.text.strip_edges()
 	if title == "":
 		title = path.get_file().get_basename()
-	new_song = Game.add_custom_song(path, title, artist_edit.text.strip_edges(), bpm_edit.value, cover)
+	var stage_key: String = Game.STAGES_LIST[stage_option.selected]
+	new_song = Game.add_custom_song(path, title, artist_edit.text.strip_edges(), bpm_edit.value, cover, stage_key)
 	if new_song.is_empty():
 		error_label.text = "Could not copy the song file."
 		return
 	Game.pending_import = ""
 	ask_dialog.dialog_text = "\"%s\" was added! \n Make a chart for it now?" % title
 	ask_dialog.popup_centered(Vector2i(460, 170))
+	
+func _on_stage_selected(idx: int) -> void:
+	var s: String = Game.STAGES_LIST[idx]
+	Game.menu_stage = s
+	var bg := get_node_or_null("MenuBg")
+	if bg != null:
+		bg.set("stage", s)
 	
 func _make_chart() -> void:
 	Game.start_recording(new_song)

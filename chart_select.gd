@@ -12,13 +12,14 @@ var publish_dialog: ConfirmationDialog
 var publish_option: OptionButton
 var publish_label: Label
 var status_label: Label
+var theme_btn: Button
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	song = Game.current_song
 	
-	Game.menu_stage = str(song.get("stage", "sunset"))
+	Game.menu_stage = Game.song_stage(song)
 	var box := Game.make_screen(self, song.title, 44)
 	
 	cover_holder = CenterContainer.new()
@@ -44,8 +45,12 @@ func _ready() -> void:
 	extras.add_theme_constant_override("separation", 12)
 	box.add_child(extras)
 	var cover_btn := Game.make_button("Set album cover", _pick_cover)
-	cover_btn.custom_minimum_size.x = 250
+	cover_btn.custom_minimum_size.x = 220
 	extras.add_child(cover_btn)
+	theme_btn = Game.make_button("", _cycle_theme)
+	theme_btn.custom_minimum_size.x = 260
+	extras.add_child(theme_btn)
+	_update_theme_btn()
 	if song.custom:
 		var rm := Game.make_button("Remove song", _ask_remove)
 		rm.custom_minimum_size.x = 250
@@ -182,6 +187,21 @@ func _on_cover_picked(path: String) -> void:
 		return
 	Game.save_cover(song, img)
 	_show_cover()
+
+func _cycle_theme() -> void:
+	var cur := Game.song_stage(song)
+	var idx := Game.STAGES_LIST.find(cur)
+	var next: String = Game.STAGES_LIST[(idx + 1) % Game.STAGES_LIST.size()]
+	Game.set_song_stage(song, next)
+	Game.menu_stage = next
+	var bg := get_node_or_null("MenuBg")
+	if bg != null:
+		bg.set("stage", next)
+	_update_theme_btn()
+	
+func _update_theme_btn() -> void:
+	var cur := Game.song_stage(song)
+	theme_btn.text = "Theme: " + Game.STAGE_NAMES.get(cur, cur.capitalize())
 
 func _ask_remove() -> void:
 	remove_dialog.popup_centered(Vector2i(440, 160))

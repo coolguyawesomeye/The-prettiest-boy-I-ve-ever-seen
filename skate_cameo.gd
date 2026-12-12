@@ -60,5 +60,5 @@ func _draw() -> void:
 		draw_circle(c, 10.0, Color(CREAM, 0.75))
 		draw_circle(c, 4.0, Color(PINK, 0.9))
 		var a := x * 0.1
-		draw_line(c, c + Vector2(cos(a), sin(a) * 9.0), Color(GOLD, 0.9), 2.0)
+		draw_line(c, c + Vector2(cos(a), sin(a)) * 9.0, Color(GOLD, 0.9), 2.0)
 	draw_set_transform(Vector2.ZERO)

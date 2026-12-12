@@ -106,7 +106,7 @@ func _ready() -> void:
 		for k in cfg.get_section_keys("stages"):
 			stage_overrides[k] = str(cfg.get_value("stages", k, "sunset"))
 	if cfg.has_section("stickers"):
-		for k in cfg.get_section_key("stickers"):
+		for k in cfg.get_section_keys("stickers"):
 			if cfg.get_value("stickers", k, false):
 				unlocked_stickers[k] = true
 	if cfg.has_section("stages_played"):
@@ -188,7 +188,7 @@ func extract_covers() -> void:
 		var src := ProjectSettings.globalize_path(audio)
 		if not FileAccess.file_exists(src):
 			continue
-		var tags: Dictionary = AUDIO_TAGS.read_mp3(src)
+		var tags: Dictionary = AUDIO_TAGS.read_tags(src)
 		var img: Image = tags["cover"]
 		if img == null:
 			continue
@@ -235,21 +235,21 @@ func load_stream(path: String) -> AudioStream:
 		if ClassDB.class_exists(&"AudioStreamFLAC"):
 			var s = ClassDB.instantiate(&"AudioStreamFLAC")
 			if s.has_method("load_from_file"):
-				return s.call("loadd_from_file", path)
+				return s.call("load_from_file", path)
 			s.set("data", FileAccess.get_file_as_bytes(path))
 			return s
-	var cache_dir := "user://flac_cache"
-	DirAccess.make_dir_recursive_absolute(cache_dir)
-	var cache_wav := "%s/%s.wav" % [cache_dir, str(path.hash())]
-	if not FileAccess.file_exists(cache_wav):
-		var out_arr := []
-		var code := OS.execute("ffmpeg", [
-			"-y", "-i", ProjectSettings.globalize_path(path),
-			"-acodec", "pcm_s16le", ProjectSettings.globalize_path(cache_wav)
-		], out_arr, true)
-		if code != 0:
-			push_error("FLAC needs the Xiph Audio Streams addon or ffmpeg installed.")
-			return null
+		var cache_dir := "user://flac_cache"
+		DirAccess.make_dir_recursive_absolute(cache_dir)
+		var cache_wav := "%s/%s.wav" % [cache_dir, str(path.hash())]
+		if not FileAccess.file_exists(cache_wav):
+			var out_arr := []
+			var code := OS.execute("ffmpeg", [
+				"-y", "-i", ProjectSettings.globalize_path(path),
+				"-acodec", "pcm_s16le", ProjectSettings.globalize_path(cache_wav)
+			], out_arr, true)
+			if code != 0:
+				push_error("FLAC needs the Xiph Audio Streams addon or ffmpeg installed.")
+				return null
 		return AudioStreamWAV.load_from_file(cache_wav)
 	push_error("Unsupported audio format: " + path)
 	return null
@@ -481,7 +481,7 @@ func load_chart(path: String) -> Array:
 		
 	var data = json.data
 	if typeof(data) != TYPE_DICTIONARY or not data.has("notes"):
-		push_error("Char has no notes list: " + path)
+		push_error("Chart has no notes list: " + path)
 		return lanes
 		
 	for n in data["notes"]:

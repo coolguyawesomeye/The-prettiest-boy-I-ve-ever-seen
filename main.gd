@@ -11,6 +11,7 @@ const MAX_HEALTH := 100.0
 const REC_SNAP := 0.25
 const SPIN_DISTANCE := 150.0
 const STAGES := preload("res://stages.gd")
+const STICKERS := preload("res://stickers.gd")
 const SKY_TOP := Color("1b1340")
 const SKY_MID := Color("c0607a")
 const SKY_LOW := Color("ffb26b")
@@ -119,6 +120,7 @@ func _ready() -> void:
 			["Back to charts", _go_levels],
 			["Main menu", _quit_to_menu]
 		])
+		return
 	$Conductor.stream = stream
 	$Conductor.bpm = bpm
 	
@@ -147,7 +149,7 @@ func _ready() -> void:
 	strum_sound.pitch_scale = pitch
 	fail_sound. pitch_scale = pitch
 	
-	stage = str(Game.current_song.get("stage", "sunset"))
+	stage = Game.song_stage(Game.current_song)
 	
 	var star_rng := RandomNumberGenerator.new()
 	star_rng.seed = 7
@@ -386,7 +388,7 @@ func _draw() -> void:
 		draw_rect(Rect2(70, 485, 300, 22), Color(0, 0, 0, 0.5))
 		draw_rect(Rect2(70, 485, 300 * hp, 22), hp_color)
 		draw_rect(Rect2(70, 485, 300, 22), Color.WHITE, false, 2)
-		draw_string(font, Vector2(0, 690), "ESC - pause    R - restart", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 20, Color(1, 1, 1, 0.4))
+	draw_string(font, Vector2(0, 690), "ESC - pause    R - restart", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 20, Color(1, 1, 1, 0.4))
 	
 	draw_string(font, Vector2(right_x, 240), "ACCURACY", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, white_dim)
 	draw_string(font, Vector2(right_x, 305), "%.1f%%" % _accuracy_so_far(), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64, Color.WHITE)
@@ -492,11 +494,13 @@ func _finish() -> void:
 			title = "CLUTCH!"
 			line = "Clean round."
 		"B":
-			title = "VICTIORY"
+			title = "VICTORY"
 			line = "Clean round."
 		"C":
 			title = "CLOSE ONE"
 			line = "Run it back."
+	var misses := int(counts.MISS) + int(counts.BAD)
+	var newly := Game.check_stickers_after_play(rank, max_combo, misses, stage)
 	var body := "%s\n\n Score: %d%s\nAccuracy: %.1f%%   Rank: %s\nStars: %s\nLongest Rally: %d\nACE %d GOOD %d NET %d OUT %d" % [
 		line,
 		score, "  (NEW BEST!)" if new_best else "",
@@ -505,8 +509,15 @@ func _finish() -> void:
 		max_combo,
 		counts.PERFECT, counts.GOOD, counts.BAD, counts.MISS,
 	]
+	if not newly.is_empty():
+		var names := []
+		for sid in newly:
+			names.append(STICKERS.INFO[sid]["name"])
+		body += "\n\nSticker unlocked: " + ", ".join(names)
 	if rank == "S" and Game.current_song.get("id", "") == "xs":
 		body += "\n\nHappy birthday, buddy.\n- unc"
+	elif new_best:
+		body += "\n\nNice one, buddy."
 	_show_overlay(title, body, [
 		["Retry", _restart],
 		["Level select", _go_levels],
@@ -632,6 +643,8 @@ func _complete_hold(i: int) -> void:
 	
 func _drop_hold(i: int) -> void:
 	ghosts.append({"lane": i, "note": notes[i].pop_front()})
+	counts["MISS"] += 1
+	judged += 1
 	combo = 0
 	timing_text = ""
 	last_judgement = "DROPPED"
@@ -697,7 +710,7 @@ func _fail() -> void:
 	$Conductor.stop()
 	fail_sound.play()
 	var pct := int(100.0 * judged / maxi(total_notes, 1))
-	_show_overlay("FAILED", "Score: %d\nYou made it %d%% of the way through" % [score, pct], [
+	_show_overlay("FAILED", "Score: %d\nYou made it %d%% of the way through. \nShake it off, buddy." % [score, pct], [
 		["Retry", _restart],
 		["Level select", _go_levels],
 		["Main menu", _quit_to_menu],
