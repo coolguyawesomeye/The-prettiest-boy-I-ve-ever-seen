@@ -11,6 +11,14 @@ const CREAM := Color("fff4e0")
 const INK := Color("3b2340")
 const MUSIC_DB := -14.0
 const AUDIO_TAGS := preload("res://audio_tags.gd")
+const STAGES_LIST := ["sunset", "court", "rink", "bedroom", "rooftop"]
+const STAGE_NAMES := {
+	"sunset": "Sunset",
+	"court": "Badminton Court",
+	"rink": "Roller Rink",
+	"bedroom": "Bedroom",
+	"rooftop": "Rooftop",
+}
 
 var builtin_songs := [
 	{"id": "xs", "title": "X's", "artist": "Cigarettes After Sex", "audio": "res://songs/xs.mp3", "bpm": 133.0, "shift": 0, "stage": "rooftop", "custom": false},
@@ -72,6 +80,9 @@ var record_mode := false
 var click_player : AudioStreamPlayer
 var music_player :AudioStreamPlayer
 var music_tween : Tween
+var stage_overrides := {}
+var unlocked_stickers := {}
+var stages_played := {}
 
 
 func _load_cfg() -> ConfigFile:
@@ -91,6 +102,17 @@ func _ready() -> void:
 	offset_ms = cfg.get_value("settings", "offset_ms", 0)
 	healthbar_enabled = cfg.get_value("settings", "healthbar_enabled", true)
 	guitar_sfx = cfg.get_value("settings", "guitar_sfx", true)
+	if cfg.has_section("stages"):
+		for k in cfg.get_section_keys("stages"):
+			stage_overrides[k] = str(cfg.get_value("stages", k, "sunset"))
+	if cfg.has_section("stickers"):
+		for k in cfg.get_section_key("stickers"):
+			if cfg.get_value("stickers", k, false):
+				unlocked_stickers[k] = true
+	if cfg.has_section("stages_played"):
+		for k in cfg.get_section_keys("stages_played"):
+			if cfg.get_value("stages_played", k, false):
+				stages_played[k] = true
 	apply_volume()
 	load_custom_songs()
 	
@@ -157,7 +179,8 @@ func extract_covers() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	for s in builtin_songs:
 		var audio: String = s.audio
-		if audio.get_extension().to_lower() != "mp3":
+		var ext := audio.get_extension().to_lower()
+		if ext != "mp3" and ext != "flac":
 			continue
 		var out := "%s/%s.png" % [dir, s.id]
 		if FileAccess.file_exists(out):
@@ -206,6 +229,28 @@ func load_stream(path: String) -> AudioStream:
 		return s
 	if ext == "ogg":
 		return AudioStreamOggVorbis.load_from_file(path)
+	if ext == "wav":
+		return AudioStreamWAV.load_from_file(path)
+	if ext == "flac":
+		if ClassDB.class_exists(&"AudioStreamFLAC"):
+			var s = ClassDB.instantiate(&"AudioStreamFLAC")
+			if s.has_method("load_from_file"):
+				return s.call("loadd_from_file", path)
+			s.set("data", FileAccess.get_file_as_bytes(path))
+			return s
+	var cache_dir := "user://flac_cache"
+	DirAccess.make_dir_recursive_absolute(cache_dir)
+	var cache_wav := "%s/%s.wav" % [cache_dir, str(path.hash())]
+	if not FileAccess.file_exists(cache_wav):
+		var out_arr := []
+		var code := OS.execute("ffmpeg", [
+			"-y", "-i", ProjectSettings.globalize_path(path),
+			"-acodec", "pcm_s16le", ProjectSettings.globalize_path(cache_wav)
+		], out_arr, true)
+		if code != 0:
+			push_error("FLAC needs the Xiph Audio Streams addon or ffmpeg installed.")
+			return null
+		return AudioStreamWAV.load_from_file(cache_wav)
 	push_error("Unsupported audio format: " + path)
 	return null
 	
@@ -271,6 +316,7 @@ func save_recorded_chart(song: Dictionary, chart_name: String, notes: Array) -> 
 		return ""
 	file.store_string(JSON.stringify({"name": shown, "notes": notes}, "\t"))
 	file.close()
+	unlock_sticker("pencil")
 	return path
 	
 func rename_chart(path: String, new_name: String) -> void:
@@ -318,7 +364,7 @@ func level() -> Dictionary:
 #	goto("res://main.tscn")
 
 func goto(path: String) -> void:
-	menu_stage = "Sunset"
+	menu_stage = "sunset"
 	get_tree().paused = false
 	_fade_music(path != "res://main.tscn")
 	get_tree().change_scene_to_file(path)
@@ -392,6 +438,7 @@ func make_button(text: String, callback: Callable) -> Button:
 
 func make_screen(parent: Control, title: String, title_size: int = 56) -> VBoxContainer:
 	var bg: Control = MENU_BG.new()
+	bg.name = "MenuBg"
 	parent.add_child(bg)
 	bg.set("stage", menu_stage)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -463,7 +510,7 @@ func save_custom_songs() -> void:
 	file.store_string(JSON.stringify(custom_songs, "\t"))
 	file.close()
 	
-func add_custom_song(src: String, title: String, artist: String, bpm: float, cover: Image) -> Dictionary:
+func add_custom_song(src: String, title: String, artist: String, bpm: float, cover: Image, stage: String = "sunset") -> Dictionary:
 	var bytes := FileAccess.get_file_as_bytes(src)
 	if bytes.is_empty():
 		return{}
@@ -477,12 +524,63 @@ func add_custom_song(src: String, title: String, artist: String, bpm: float, cov
 	out.store_buffer(bytes)
 	out.close()
 		
-	var song := {"id": id, "title": title, "artist": artist, "audio": dst, "bpm": bpm, "custom": true}
+	var song := {"id": id, "title": title, "artist": artist, "audio": dst, "bpm": bpm, "stage": stage, "custom": true}
 	custom_songs.append(song)
 	save_custom_songs()
 	if cover != null:
 		save_cover(song, cover)
+	unlock_sticker("pencil")
 	return song
+	
+func song_stage(song: Dictionary) -> String:
+	var id := str(song.get("id", ""))
+	if stage_overrides.has(id):
+		return str(stage_overrides[id])
+	return str(song.get("stage", "sunset"))
+	
+func set_song_stage(song: Dictionary, stage_name: String) -> void:
+	var id := str(song.get("id", ""))
+	stage_overrides[id] = stage_name
+	song["stage"] = stage_name
+	if current_song.get("id", "") == id:
+		current_song["stage"] = stage_name
+	if song.get("custom", false):
+		save_custom_songs()
+	var cfg := _load_cfg()
+	cfg.set_value("stages", id, stage_name)
+	cfg.save(SAVE_PATH)
+	
+func unlock_sticker(id: String) -> bool:
+	if unlocked_stickers.has(id):
+		return false
+	unlocked_stickers[id] = true
+	var cfg := _load_cfg()
+	cfg.set_value("stickers", id, true)
+	cfg.save(SAVE_PATH)
+	return true
+	
+func check_stickers_after_play(rank: String, max_combo: int, misses: int, stage_name: String) -> Array:
+	var newly := []
+	if unlock_sticker("graham"):
+		newly.append("graham")
+	if rank == "S" and unlock_sticker("shuttlecock"):
+		newly.append("shuttlecock")
+	if max_combo >= 25 and unlock_sticker("skate"):
+		newly.append("skate")
+	if guitar_sfx and rank in ["S", "A", "B"] and unlock_sticker("pick"):
+		newly.append("pick")
+	if misses == 0 and unlock_sticker("white_chocolate"):
+		newly.append("white_chocolate")
+	if rank in ["S", "A"] and unlock_sticker("comb"):
+		newly.append("comb")
+	if not stages_played.has(stage_name):
+		stages_played[stage_name] = true
+		var cfg := _load_cfg()
+		cfg.set_value("stages_played", stage_name, true)
+		cfg.save(SAVE_PATH)
+	if stages_played.size() >= 3 and unlock_sticker("gem"):
+		newly.append("gem")
+	return newly
 		
 func delete_song(song: Dictionary) -> void:
 	if not song.custom:
