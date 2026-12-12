@@ -115,7 +115,7 @@ func _ready() -> void:
 	if stream == null:
 		finished = true
 		set_process(false)
-		_show_overlay("AUDIO ERROR", "Could not load this audio file.\n(.flac needs the Xiph Audio Streams addon or ffmpeg installed.)", [
+		_show_overlay("AUDIO ERROR", "Could not load this audio file.\n( no idea how to fix this ngl.)", [
 			["Back to charts", _go_levels],
 			["Main menu", _quit_to_menu]
 		])
