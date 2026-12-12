@@ -32,7 +32,7 @@ func _ready() -> void:
 		var unlocked: bool = Game.unlocked_stickers.has(id)
 		
 		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(210, 185)
+		card.custom_minimum_size = Vector2(210, 146)
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.14, 0.07, 0.24, 0.85) if unlocked else Color(0.08, 0.04, 0.14, 0.7)
 		sb.border_color = Color("ffd166") if unlocked else Color(1, 1, 1, 0.2)
@@ -53,7 +53,7 @@ func _ready() -> void:
 		var badge := StickerBadge.new()
 		badge.sticker_id = id
 		badge.unlocked = unlocked
-		badge.custom_minimum_size = Vector2(96, 96)
+		badge.custom_minimum_size = Vector2(70, 70)
 		inner.add_child(badge)
 		
 		var title: String = str(info["name"]) if unlocked else "???"

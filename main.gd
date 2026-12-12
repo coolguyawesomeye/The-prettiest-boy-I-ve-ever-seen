@@ -92,7 +92,6 @@ var effects := []
 var ghosts := []
 var timing_text := ""
 var countdown_text := ""
-var miss_sound: AudioStreamPlayer
 var sparks := []
 var stars := []
 var shake := 0.0
@@ -105,6 +104,8 @@ var stage := "sunset"
 var level_name := ""
 var touch_lanes := {}
 var hud_layer: CanvasLayer = null
+var song_length := 0.0
+var play_speed := 1.0
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -125,8 +126,11 @@ func _ready() -> void:
 			["Main menu", _quit_to_menu]
 		])
 		return
+	song_length = maxf(stream.get_length(), 0.01)
+	play_speed = 1.0 if Game.recording else Game.play_speed
 	$Conductor.stream = stream
 	$Conductor.bpm = bpm
+	$Conductor.pitch_scale = play_speed
 	
 	var end_beat: float = stream.get_length() * bpm / 60.0 - 4.0
 	recording = Game.recording
@@ -140,7 +144,6 @@ func _ready() -> void:
 		total_notes += lane.size()
 		
 	hit_sound = _make_sfx("res://hit.wav")
-	miss_sound = _make_sfx("res://miss.wav")
 	for k in 4:
 		pluck_sounds.append(_make_sfx("res://pluck%d.wav" % (k + 1), 0.0))
 	strum_sound = _make_sfx("res://strum.wav", -2.0)
@@ -193,7 +196,7 @@ func _process(delta: float) -> void:
 	
 	ghosts = ghosts.filter(func(g): return g["note"].beat + g["note"].len >= $Conductor.beat)
 	
-	var miss_beats := BAD_WINDOW * bpm / 60.0
+	var miss_beats := BAD_WINDOW * (bpm * play_speed) / 60.0
 	for i in 4:
 		flash[i] = max(flash[i] - delta * 4.0, 0.0)
 		
@@ -228,7 +231,6 @@ func _register(tier: String, lane: int) -> void:
 	
 	if tier == "MISS" or tier == "BAD":
 		combo = 0
-		miss_sound.play()
 		shake = 6.0
 	else:
 		combo += 1
@@ -375,10 +377,18 @@ func _draw() -> void:
 		draw_string(font, Vector2(LEFT_X, 300), "%d RALLY!" % pulse_combo, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 40, Color(1, 0.82, 0.4, pulse))
 	if countdown_text != "":
 		draw_string(font, Vector2(LEFT_X, 360),countdown_text, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 120, Color.WHITE)
+	if not recording and song_length > 0.0:
+		var prog := clampf($Conductor.get_playback_position() / song_length, 0.0, 1.0)
+		draw_rect(Rect2(LEFT_X + 10, 14, LANE_W * 4 - 20, 7), Color(1, 1, 1, 0.15))
+		draw_rect(Rect2(LEFT_X + 10, 14, (LANE_W * 4 - 20) * prog, 7), Color("ffd166"))
 	if judgement_timer > 0.0 and last_judgement !="":
 		var jc: Color = JUDGEMENTS[last_judgement].color
 		jc.a = clampf(judgement_timer / 0.3, 0.0, 1.0)
-		draw_string(font, Vector2(LEFT_X, 480), LABELS[last_judgement], HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 44, jc)
+		var elapsed := 0.6 - judgement_timer
+		var pop := 1.0 + 0.28 * maxf(1.0 - elapsed / 0.12, 0.0)
+		draw_set_transform(Vector2(LEFT_X + LANE_W * 2, 468), 0.0, Vector2.ONE * pop)
+		draw_string(font, Vector2(-LANE_W * 2, 12), LABELS[last_judgement], HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 44, jc)
+		draw_set_transform(Vector2.ZERO)
 		if timing_text != "":
 			draw_string(font, Vector2(LEFT_X, 515), timing_text, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 24, Color(1, 1, 1, jc.a))
 		
@@ -679,7 +689,7 @@ func _handle_lane_press(lane: int) -> void:
 	if note.state != "wait":
 		return
 	
-	var error_sec: float = ($Conductor.beat - note.beat) * 60.0 / bpm
+	var error_sec: float = ($Conductor.beat - note.beat) * 60.0 / (bpm * play_speed)
 	var diff := absf(error_sec)
 	if diff > BAD_WINDOW:
 		return
@@ -735,7 +745,6 @@ func _drop_hold(i: int) -> void:
 	timing_text = ""
 	last_judgement = "DROPPED"
 	judgement_timer = 0.6
-	miss_sound.play()
 	_change_health(-8.0)
 
 func _draw_note(lane: int, note: Dictionary, ghost: bool = false) -> void:

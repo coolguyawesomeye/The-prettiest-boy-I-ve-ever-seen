@@ -51,6 +51,14 @@ const INFO := {
 		"name": "Element Gem",
 		"hint": "Play on 3 different background themes.",
 	},
+	"vinyl": {
+		"name": "Gold Vinyl",
+		"hint": "Clear a Hard chart.",
+	},
+	"headphones": {
+		"name": "Studio Cans",
+		"hint": "Finish 5 different songs.",
+	},
 	"cassette":{
 		"name": "Mixtape",
 		"hint": "Hit a 50+ Rally in any song.",
@@ -204,7 +212,7 @@ static func _draw_vinyl(c: CanvasItem, u: bool, t: float) -> void:
 	c.draw_circle(Vector2.ZERO, 10.0, label)
 	c.draw_circle(Vector2.ZERO, 3.0, _tint(INK, u))
 	var a := t * 1.5
-	c.draw_arc(Vector2.ZERO, 20.0, a, a + 0.7, 10, _tint(Color(1, 1, 1, 0.45), 2.0))
+	c.draw_arc(Vector2.ZERO, 20.0, a, a + 0.7, 10, _tint(Color(1, 1, 1, 0.45), u), 2.0)
 	
 static func _draw_headphones(c: CanvasItem, u: bool) -> void:
 	var band := _tint(Color("4cc9f0"), u)

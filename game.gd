@@ -85,6 +85,9 @@ var music_tween : Tween
 var stage_overrides := {}
 var unlocked_stickers := {}
 var stages_played := {}
+var songs_played := {}
+const SPEEDS := [0.75, 1.0, 1.25, 1.5]
+var play_speed := 1.0
 
 
 func _load_cfg() -> ConfigFile:
@@ -115,6 +118,10 @@ func _ready() -> void:
 		for k in cfg.get_section_keys("stages_played"):
 			if cfg.get_value("stages_played", k, false):
 				stages_played[k] = true
+	if cfg.has_section("songs_played"):
+		for k in cfg.get_section_keys("songs_played"):
+			if cfg.get_value("songs_played", k, false):
+				songs_played[k] = true
 	get_tree().set_quit_on_go_back(false)
 	apply_volume()
 	load_custom_songs()
@@ -610,6 +617,20 @@ func check_stickers_after_play(rank: String, max_combo: int, misses: int, stage_
 		cfg.save(SAVE_PATH)
 	if stages_played.size() >= 3 and unlock_sticker("gem"):
 		newly.append("gem")
+	var song_id := str(current_song.get("id", ""))
+	if song_id != "" and not songs_played.has(song_id):
+		songs_played[song_id] = true
+		var cfg2 := _load_cfg()
+		cfg2.set_value("songs_played", song_id, true)
+		cfg2.save(SAVE_PATH)
+	if songs_played.size() >= 5 and unlock_sticker("headphones"):
+		newly.append("headphones")
+	if str(current_chart. get("key", "")) == "hard" and unlock_sticker("vinyl"):
+		newly.append("vinyl")
+	if max_combo >= 50 and unlock_sticker("cassette"):
+		newly.append("cassette")
+	if song_id == "xs" and rank == "S" and unlock_sticker("candle"):
+		newly.append("candle")
 	return newly
 		
 func delete_song(song: Dictionary) -> void:

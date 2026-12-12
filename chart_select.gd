@@ -13,6 +13,8 @@ var publish_option: OptionButton
 var publish_label: Label
 var status_label: Label
 var theme_btn: Button
+var speed_btn: Button
+var preview_player: AudioStreamPlayer
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -45,21 +47,26 @@ func _ready() -> void:
 	extras.add_theme_constant_override("separation", 12)
 	box.add_child(extras)
 	var cover_btn := Game.make_button("Set album cover", _pick_cover)
-	cover_btn.custom_minimum_size.x = 220
+	cover_btn.custom_minimum_size.x = 175
 	extras.add_child(cover_btn)
 	theme_btn = Game.make_button("", _cycle_theme)
-	theme_btn.custom_minimum_size.x = 260
+	theme_btn.custom_minimum_size.x = 240
 	extras.add_child(theme_btn)
 	_update_theme_btn()
+	speed_btn = Game.make_button("", _cycle_speed)
+	speed_btn.custom_minimum_size.x = 170
+	extras.add_child(speed_btn)
+	_update_speed_btn()
 	if song.custom:
 		var rm := Game.make_button("Remove song", _ask_remove)
-		rm.custom_minimum_size.x = 250
+		rm.custom_minimum_size.x = 160
 		extras.add_child(rm)
 		
 	box.add_child(Game.make_button("Back", func(): Game.goto("res://song_select.tscn")))
 	
 	_make_dialogs()
 	_refresh()
+	_start_preview()
 	
 func _make_dialogs() -> void:
 	delete_dialog = ConfirmationDialog.new()
@@ -207,6 +214,31 @@ func _cycle_theme() -> void:
 func _update_theme_btn() -> void:
 	var cur := Game.song_stage(song)
 	theme_btn.text = "Theme: " + Game.STAGE_NAMES.get(cur, cur.capitalize())
+	
+func _cycle_speed() -> void:
+	var idx := Game.SPEEDS.find(Game.play_speed)
+	Game.play_speed = Game.SPEEDS[(idx + 1) % Game.SPEEDS.size()]
+	if preview_player != null:
+		preview_player.pitch_scale = Game.play_speed
+	_update_speed_btn()
+	
+func _update_speed_btn() -> void:
+	speed_btn.text = "Speed: %.2fx" % Game.play_speed
+	
+func _start_preview() -> void:
+	Game._fade_music(false)
+	var stream := Game.load_stream(song.audio)
+	if stream == null:
+		return
+	preview_player = AudioStreamPlayer.new()
+	preview_player.stream = stream
+	preview_player.volume_db = -40.0
+	preview_player.pitch_scale = Game.play_speed
+	add_child(preview_player)
+	var start_at := stream.get_length() * 0.25
+	preview_player.play(start_at)
+	var tw := create_tween()
+	tw.tween_property(preview_player, "volume_db", Game.MUSIC_DB, 0.8)
 
 func _ask_remove() -> void:
 	remove_dialog.popup_centered(Vector2i(440, 160))
