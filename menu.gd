@@ -5,11 +5,46 @@ var ask_dialog: ConfirmationDialog
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not Game.mode_chosen:
+		_show_device_picker()
+	else:
+		_build_menu()
+		
+func _show_device_picker() -> void:
+	var box := Game.make_screen(self, ProjectSettings.get_setting("application/config/name"), 44)
+	box.add_child(Game.make_label("Choose your device", 24, Color(1, 1, 1, 0.85)))
 	
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 20)
+	box.add_child(row)
+	
+	var pc_btn := Game.make_button("Computer\n(Keyboard)", _pick_device.bind(false))
+	pc_btn.custom_minimum_size = Vector2(240, 110)
+	row.add_child(pc_btn)
+	
+	var mob_btn := Game.make_button("Mobile\n(Touchscreen)", _pick_device.bind(true))
+	mob_btn.custom_minimum_size = Vector2(240, 110)
+	row.add_child(mob_btn)
+	
+	if Game.mobile_mode:
+		mob_btn.grab_focus()
+	else:
+		pc_btn.grab_focus()
+		
+func _pick_device(mobile: bool) -> void:
+	Game.mobile_mode = mobile
+	Game.mode_chosen = true
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	_build_menu()
+
+func _build_menu() -> void:
 	var box := Game.make_screen(self, ProjectSettings.get_setting("application/config/name"), 48)
 	
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 30)
+	spacer.custom_minimum_size = Vector2(0, 14 if Game.mobile_mode else 30)
 	box.add_child(spacer)
 	
 	var play := Game.make_button("Play", func(): Game.goto("res://song_select.tscn"))
@@ -20,7 +55,8 @@ func _ready() -> void:
 	box.add_child(Game.make_button("Credits", func(): Game.goto("res://credits.tscn")))
 	box.add_child(Game.make_button("Quit", func(): get_tree().quit()))
 	box.add_child(Game.make_label("made by unc, for J", 15, Color(1, 1, 1, 0.38)))
-	play.grab_focus()
+	if not Game.mobile_mode:
+		play.grab_focus()
 	
 	ask_dialog = ConfirmationDialog.new()
 	ask_dialog.title = "Create a chart"
