@@ -3,7 +3,29 @@ extends Control
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	pass # Replace with function body.
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var box := Game.make_screen(self, "Credits", 48)
+	
+	box.add_child(Game.make_label("Made by unc, for J", 30, Color("ffd166")))
+	box.add_child(Game.make_label(
+		"This is one of the games.\n December 27",
+		22, Color(1, 1, 1, 0.88)))
+		
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 8)
+	box.add_child(spacer)
+	
+	box.add_child(Game.make_label(
+		"Built with Godot",
+		18, Color(1, 1, 1, 0.55)))
+		
+	var back := Game.make_button("Back", func(): Game.goto("res://menu.tscn"))
+	box.add_child(back)
+	back.grab_focus()
+	
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		Game.goto("res://menu.tscn")
 
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
