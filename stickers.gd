@@ -12,6 +12,10 @@ const ORDER := [
 	"comb",
 	"pencil",
 	"gem",
+	"vinyl",
+	"headphones",
+	"cassette",
+	"candle",
 ]
 
 const INFO := {
@@ -47,6 +51,14 @@ const INFO := {
 		"name": "Element Gem",
 		"hint": "Play on 3 different background themes.",
 	},
+	"cassette":{
+		"name": "Mixtape",
+		"hint": "Hit a 50+ Rally in any song.",
+	},
+	"candle": {
+		"name": "Birthday Candle",
+		"hint": "Earn an S rank (95%+) on X's.",
+	},
 }
 
 static func draw_sticker(c: CanvasItem, id: String, center: Vector2, rad: float, unlocked: bool, t: float = 0.0) -> void:
@@ -72,6 +84,14 @@ static func draw_sticker(c: CanvasItem, id: String, center: Vector2, rad: float,
 			_draw_pencil(c, unlocked, center, rad)
 		"gem":
 			_draw_gem(c, unlocked, t)
+		"vinyl":
+			_draw_vinyl(c, unlocked, t)
+		"headphones":
+			_draw_headphones(c, unlocked)
+		"cassette":
+			_draw_cassette(c, unlocked)
+		"candle":
+			_draw_candle(c, unlocked, t)
 	c.draw_set_transform(Vector2.ZERO)
 	
 static func _tint(col: Color, unlocked: bool) -> Color:
@@ -173,3 +193,48 @@ static func _draw_gem(c: CanvasItem, u: bool, t: float) -> void:
 		PackedVector2Array([Vector2(0, -14), Vector2(11, 0), Vector2(0, 14), Vector2(-11, 0)]),
 		inner)
 	c.draw_polyline(pts, _tint(CREAM, u), 2.0)
+
+static func _draw_vinyl(c: CanvasItem, u: bool, t: float) -> void:
+	var disc := _tint(Color("221c35"), u)
+	var groove := _tint(Color("4c3f6e"), u)
+	var label := _tint(Color("ffd166"), u)
+	c.draw_circle(Vector2.ZERO, 28.0, disc)
+	c.draw_arc(Vector2.ZERO, 23.0, 0.0, TAU, 32, groove, 1.5)
+	c.draw_arc(Vector2.ZERO, 17.0, 0.0, TAU, 32, groove, 1.5)
+	c.draw_circle(Vector2.ZERO, 10.0, label)
+	c.draw_circle(Vector2.ZERO, 3.0, _tint(INK, u))
+	var a := t * 1.5
+	c.draw_arc(Vector2.ZERO, 20.0, a, a + 0.7, 10, _tint(Color(1, 1, 1, 0.45), 2.0))
+	
+static func _draw_headphones(c: CanvasItem, u: bool) -> void:
+	var band := _tint(Color("4cc9f0"), u)
+	var pad := _tint(Color("ff6b8b"), u)
+	c.draw_arc(Vector2(0, 2), 22.0, PI, TAU, 24, band, 5.0)
+	c.draw_rect(Rect2(-26, 0, 10, 20), pad)
+	c.draw_rect(Rect2(16, 0, 10, 20), pad)
+	c.draw_rect(Rect2(-28, 3, 4, 14), _tint(CREAM, u))
+	c.draw_rect(Rect2(24, 3, 4, 14), _tint(CREAM, u))
+	
+static func _draw_cassette(c: CanvasItem, u: bool) -> void:
+	var shell := _tint(Color("c77dff"), u)
+	var label := _tint(CREAM, u)
+	var reel := _tint(INK, u)
+	c.draw_rect(Rect2(-28, -18, 56, 36), shell)
+	c.draw_rect(Rect2(-28, -18, 56, 36), _tint(CREAM, u), false, 2.0)
+	c.draw_rect(Rect2(-22, -12, 44, 18), label)
+	c.draw_circle(Vector2(-10, -3), 5.0, reel)
+	c.draw_circle(Vector2(10, -3), 5.0, reel)
+	c.draw_rect(Rect2(-16, 10, 32, 6), reel)
+	
+static func _draw_candle(c: CanvasItem, u: bool, t: float) -> void:
+	var wax := _tint(Color("fff4e0"), u)
+	var stripe := _tint(Color("ff6b8b"), u)
+	var flame := _tint(Color("ffd166"), u)
+	c.draw_rect(Rect2(-8, -6, 16, 32), wax)
+	c.draw_line(Vector2(-8, 4), Vector2(8, 2), stripe, 4.0)
+	c.draw_line(Vector2(-8, 16), Vector2(8, 10), stripe, 4.0)
+	c.draw_line(Vector2(0, -6), Vector2(0, -12), _tint(INK, u), 2.0)
+	var sway := sin(t * 7.0) * 2.0
+	c.draw_colored_polygon(
+		PackedVector2Array([Vector2(0, -12), Vector2(-6, -20), Vector2(sway, -30), Vector2(6, -20)]),
+		flame)
