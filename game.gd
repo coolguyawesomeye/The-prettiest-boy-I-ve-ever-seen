@@ -77,6 +77,8 @@ var menu_stage := "sunset"
 var cover_cache := {}
 var pending_import := ""
 var record_mode := false
+var mobile_mode := OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
+var mode_chosen := false
 var click_player : AudioStreamPlayer
 var music_player :AudioStreamPlayer
 var music_tween : Tween
@@ -113,6 +115,7 @@ func _ready() -> void:
 		for k in cfg.get_section_keys("stages_played"):
 			if cfg.get_value("stages_played", k, false):
 				stages_played[k] = true
+	get_tree().set_quit_on_go_back(false)
 	apply_volume()
 	load_custom_songs()
 	
@@ -219,10 +222,31 @@ func publish_chart(song: Dictionary, chart: Dictionary, diff_key: String) -> boo
 	out.close()
 	return true
 
+func _detect_audio_ext(path: String) -> String:
+	var ext := path.get_extension().to_lower()
+	if ext in ["mp3", "ogg", "wav", "flac"]:
+		return ext
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return ext
+	var b := f.get_buffer(12)
+	f.close()
+	if b.size() >= 4:
+		var head := b.slice(0, 4).get_string_from_ascii()
+		if head == "fLaC":
+			return "flac"
+		if head == "OggS":
+			return "ogg"
+		if head == "RIFF":
+			return "wav"
+		if head.begins_with("ID3") or (b[0] == 0xFF and (b[1] & 0xE0) == 0xE0):
+			return "mp3"
+	return ext
+
 func load_stream(path: String) -> AudioStream:
 	if path.begins_with("res://"):
 		return load(path)
-	var ext := path.get_extension().to_lower()
+	var ext := _detect_audio_ext(path)
 	if ext == "mp3":
 		var s := AudioStreamMP3.new()
 		s.data = FileAccess.get_file_as_bytes(path)
@@ -238,6 +262,9 @@ func load_stream(path: String) -> AudioStream:
 				return s.call("load_from_file", path)
 			s.set("data", FileAccess.get_file_as_bytes(path))
 			return s
+		if OS.get_name() == "Android":
+			push_error("FLAC on Android requires the Xiph Audio addon. I think.")
+			return null
 		var cache_dir := "user://flac_cache"
 		DirAccess.make_dir_recursive_absolute(cache_dir)
 		var cache_wav := "%s/%s.wav" % [cache_dir, str(path.hash())]
@@ -517,7 +544,10 @@ func add_custom_song(src: String, title: String, artist: String, bpm: float, cov
 		
 	var id := "c%d" % int(Time.get_unix_time_from_system())
 	DirAccess.make_dir_recursive_absolute(SONG_FILES_DIR)
-	var dst := "%s/%s.%s" % [SONG_FILES_DIR, id, src.get_extension().to_lower()]
+	var ext := _detect_audio_ext(src)
+	if ext == "":
+		ext = "mp3"
+	var dst := "%s/%s.%s" % [SONG_FILES_DIR, id, ext]
 	var out := FileAccess.open(dst, FileAccess.WRITE)
 	if out == null:
 		return {}
@@ -657,7 +687,10 @@ func pick_file(parent: Node, filter: String, callback: Callable) -> void:
 	dlg.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	dlg.access = FileDialog.ACCESS_FILESYSTEM
 	dlg.use_native_dialog = true
-	dlg.filters = PackedStringArray([filter])
+	if OS.get_name() == "Android" and filter.contains("*.mp3"):
+		dlg.filters = PackedStringArray(["audio/* ; Audio files"])
+	else:
+		dlg.filters = PackedStringArray([filter])
 	var cleanup := func(): get_tree().create_timer(0.3).timeout.connect(dlg.queue_free)
 	dlg.file_selected.connect(callback)
 	dlg.file_selected.connect(func(_p): cleanup.call())
