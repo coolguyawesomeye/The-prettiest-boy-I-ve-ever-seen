@@ -116,6 +116,7 @@ func _refresh() -> void:
 			text += "    (Best: %d  %s)" % [Game.best[key], Game.star_text(Game.stars.get(key,0))]
 		var play := Game.make_button(text, Game.start_chart.bind(song, chart))
 		play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		play.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(play)
 		if first == null:
 			first = play
@@ -132,7 +133,7 @@ func _refresh() -> void:
 				pub.custom_minimum_size = Vector2(120, 56)
 				row.add_child(pub)
 			
-	if first != null:
+	if first != null and not Game.mobile_mode:
 		first.grab_focus()
 		
 func _ask_delete(chart: Dictionary) -> void:
@@ -168,6 +169,10 @@ func _do_publish() -> void:
 		status_label.text = "Published as %s. Restart the game to see it." % d.name
 	else:
 		status_label.text = "Publish failed."
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		Game.goto("res://song_select.tscn")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):

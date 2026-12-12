@@ -442,18 +442,46 @@ func _make_mobile_hud() -> void:
 		done_btn.position = Vector2(1116, 18)
 		hud_layer.add_child(done_btn)
 		
-func _lane_from_pos(screen_pos: Vector2) -> int:
-	var local_pos := get_canvas_transform().affine_inverse() * screen_pos
-	if local_pos.x < LEFT_X + LANE_W:
+func _lane_from_pos(local_x: float) -> int:
+	if local_x < LEFT_X + LANE_W:
 		return 0
-	elif local_pos.x < LEFT_X + LANE_W * 2:
+	elif local_x < LEFT_X + LANE_W * 2:
 		return 1
-	elif local_pos.x < LEFT_X + LANE_W * 3:
+	elif local_x < LEFT_X + LANE_W * 3:
 		return 2
 	return 3
 	
 func _is_lane_touched(lane: int) -> bool:
 	return lane in touch_lanes.values()
+		
+func _input(event: InputEvent) -> void:
+	if not Game.mobile_mode or get_tree().paused or finished:
+		return
+	if event is InputEventScreenTouch:
+		var local_pos: Vector2 = make_input_local(event).position
+		if event.pressed:
+			if local_pos.y < 85.0 and (local_pos.x < 210.0 or (recording and local_pos.x > 1100.0)):
+					return
+			var lane := _lane_from_pos(local_pos.x)
+			touch_lanes[event.index] = lane
+			flash[lane] = maxf(flash[lane], 0.35)
+			if recording:
+				rec_down[lane] = $Conductor.beat
+				if Game.guitar_sfx:
+					pluck_sounds[lane].play()
+			else:
+				_handle_lane_press(lane)
+		elif touch_lanes.has(event.index):
+			var lane: int = touch_lanes[event.index]
+			touch_lanes.erase(event.index)
+			if recording and rec_down.has(lane):
+				_finish_rec_note(lane)
+	elif event is InputEventScreenDrag and not recording:
+		if touch_lanes.has(event.index):
+			var local_pos: Vector2 = make_input_local(event).position
+			var new_lane := _lane_from_pos(local_pos.x)
+			if new_lane != touch_lanes[event.index]:
+				touch_lanes[event.index] = new_lane
 		
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.pressed and not event.echo and event.keycode == KEY_R:

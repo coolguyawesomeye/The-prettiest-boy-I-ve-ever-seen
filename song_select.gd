@@ -59,7 +59,7 @@ func _ready() -> void:
 			
 	box.add_child(Game.make_button("Add your own song", _add_song))
 	box.add_child(Game.make_button("Back", _back))
-	if first != null:
+	if first != null and not Game.mobile_mode:
 		first.grab_focus()
 		
 func _on_search_changed(text: String) -> void:
@@ -90,6 +90,7 @@ func _fill_list(filter: String) -> Button:
 			text += "   [custom]"
 		var btn := Game.make_button(text, _pick.bind(song))
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(btn)
 		if first == null:
 			first = btn
@@ -114,6 +115,10 @@ func _on_file_picked(path: String) -> void:
 
 func _back() -> void:
 	Game.goto("res://menu.tscn")
+	
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_back()
 	
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):

@@ -157,7 +157,17 @@ static func _image_from_bytes(bytes: PackedByteArray) -> Image:
 	return img
 
 static func read_tags(path: String) -> Dictionary:
-	match path.get_extension().to_lower():
+	var ext := path.get_extension().to_lower()
+	if ext != "mp3" and ext != "flac":
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f != null:
+			var b := f.get_buffer(4)
+			f.close()
+			if b.size() >= 4 and b.slice(0, 4).get_string_from_ascii() == "fLaC":
+				ext = "flac"
+			elif b.size() >= 3 and b.slice(0, 3).get_string_from_ascii() == "ID3":
+				ext = "mp3"
+	match ext:
 		"mp3":
 			return read_mp3(path)
 		"flac":

@@ -4,6 +4,7 @@ var volume_label: Label
 var offset_label: Label
 var healthbar_btn: Button
 var guitar_btn: Button
+var mode_btn: Button
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -51,9 +52,14 @@ func _ready() -> void:
 	box.add_child(guitar_btn)
 	_update_guitar_btn()
 	
+	mode_btn = Game.make_button("", _toggle_mode)
+	box.add_child(mode_btn)
+	_update_mode_btn()
+	
 	var back := Game.make_button("Back", _back)
 	box.add_child(back)
-	back.grab_focus()
+	if not Game.mobile_mode:
+		back.grab_focus()
 
 
 func _on_volume_changed(value: float) -> void:
@@ -79,9 +85,20 @@ func _toggle_guitar() -> void:
 func _update_guitar_btn() -> void:
 	guitar_btn.text = "Guitar sounds: " + ("ON" if Game.guitar_sfx else "OFF")
 	
+func _toggle_mode() -> void:
+	Game.mobile_mode = not Game.mobile_mode
+	_update_mode_btn()
+	
+func _update_mode_btn() -> void:
+	mode_btn.text = "Device UI: " + ("Mobile" if Game.mobile_mode else "Computer")
+	
 func _back() -> void:
 	Game.save_settings()
 	Game.goto("res://menu.tscn")
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_back()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):

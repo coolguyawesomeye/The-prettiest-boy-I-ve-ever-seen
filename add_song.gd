@@ -91,8 +91,9 @@ func _ready() -> void:
 	ask_dialog.canceled.connect(_not_now)
 	add_child(ask_dialog)
 	
-	title_edit.grab_focus()
-	title_edit.select_all()
+	if not Game.mobile_mode:
+		title_edit.grab_focus()
+		title_edit.select_all()
 	
 func _make_edit(text: String) -> LineEdit:
 	var edit := LineEdit.new()
@@ -171,6 +172,10 @@ func _not_now() -> void:
 func _cancel() -> void:
 	Game.pending_import = ""
 	Game.goto("res://song_select.tscn")
+	
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not ask_dialog.visible:
+		_cancel()
 	
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and not ask_dialog.visible:

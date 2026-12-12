@@ -67,7 +67,12 @@ func _ready() -> void:
 		
 	var back := Game.make_button("Back", func(): Game.goto("res://menu.tscn"))
 	box.add_child(back)
-	back.grab_focus()
+	if not Game.mobile_mode:
+		back.grab_focus()
+	
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		Game.goto("res://menu.tscn")
 	
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
