@@ -26,14 +26,15 @@ func _ready() -> void:
 	song = Game.current_song
 	
 	Game.menu_stage = Game.song_stage(song)
-	var box := Game.make_screen(self, song.title, 44)
+	var box := Game.make_screen(self, song.title, 40)
+	box.add_theme_constant_override("separation", 10)
 	
 	cover_holder = CenterContainer.new()
 	box.add_child(cover_holder)
 	_show_cover()
 	
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(780, 170)
+	scroll.custom_minimum_size = Vector2(780, 145)
 	box.add_child(scroll)
 	
 	list = VBoxContainer.new()
@@ -213,7 +214,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _show_cover() -> void:
 	for c in cover_holder.get_children():
 		c.queue_free()
-	cover_holder.add_child(Game.make_cover(song, 120))
+	cover_holder.add_child(Game.make_cover(song, 90))
 
 func _pick_cover() -> void:
 	Game.pick_file(self, "*.png, *.jpg, *.jpeg, *.webp ; Images", _on_cover_picked)
@@ -251,7 +252,7 @@ func _toggle_mod(which: String) -> void:
 			if Game.mod_sudden_death:
 				Game.mod_no_fail = false
 		"nf":
-			Game.mod_no_fail = Game.mod_no_fail
+			Game.mod_no_fail = not Game.mod_no_fail
 			if Game.mod_no_fail:
 				Game.mod_sudden_death = false
 	_update_mod_buttons()

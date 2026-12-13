@@ -105,6 +105,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	
 	var box := Game.make_screen(self, "Settings")
+	box.add_theme_constant_override("separation", 10)
 	
 	volume_label = Game.make_label("", 28, Color.WHITE)
 	box.add_child(volume_label)
@@ -195,18 +196,24 @@ func _toggle_mode() -> void:
 func _update_mode_btn() -> void:
 	mode_btn.text = "Device UI: " + ("Mobile" if Game.mobile_mode else "Computer")
 	
+func _set_cal_ui(calibrating: bool) -> void:
+	healthbar_btn.visible = not calibrating
+	guitar_btn.visible = not calibrating
+	mode_btn.visible = not calibrating
+	cal_btn.text = "Cancel Calibration" if calibrating else "Calibrate Offset"
+	
 func _toggle_calibrator() -> void:
 	if calibrator.active:
 		calibrator.stop()
-		cal_btn.text = "Calibrate Offset"
+		_set_cal_ui(false)
 	else:
 		calibrator.start()
-		cal_btn.text = "Cancel Calibration"
+		_set_cal_ui(true)
 		
 func _on_calibrated(avg_ms: int) -> void:
 	Game.offset_ms = clampi(avg_ms, -300, 300)
 	_change_offset(0)
-	cal_btn.text = "Calibrate Offset"
+	_set_cal_ui(false)
 	
 func _back() -> void:
 	if calibrator != null:
@@ -218,11 +225,12 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_back()
 
-func _unhandled_input(event: InputEvent) -> void:
-	if calibrator != null and calibrator.active and event.pressed and not event.echo and event.keycode == KEY_SPACE:
+func _input(event: InputEvent) -> void:
+	if calibrator != null and calibrator.active and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
 		calibrator.record_tap()
 		get_viewport().set_input_as_handled()
-		return
+
+func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		_back()
 
