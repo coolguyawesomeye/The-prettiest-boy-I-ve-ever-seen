@@ -446,10 +446,10 @@ func _draw() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if not finished:
-			_toggle_pause()
+			call_deferred("_toggle_pause")
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if not finished and not recording and not get_tree().paused and not resuming:
-			_toggle_pause()
+			call_deferred("_toggle_pause")
 			
 func _make_mobile_hud() -> void:
 	hud_layer = CanvasLayer.new()
@@ -633,6 +633,9 @@ func _finish() -> void:
 	])
 
 func _show_overlay(title: String, body: String, buttons: Array, with_volume: bool = false, with_name: bool = false) -> void:
+	if not is_node_ready():
+		call_deferred("_show_overlay", title, body, buttons, with_volume, with_name)
+		return
 	_close_overlay()
 	if hud_layer != null:
 		hud_layer.visible = false
