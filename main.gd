@@ -140,6 +140,8 @@ func _ready() -> void:
 		notes = Game.load_chart(lvl.chart)
 	else:
 		notes = Game.generate_notes(lvl, end_beat)
+	if Game.mod_mirror and not recording:
+		notes.reverse()
 	for lane in notes:
 		total_notes += lane.size()
 		
@@ -232,6 +234,9 @@ func _register(tier: String, lane: int) -> void:
 	if tier == "MISS" or tier == "BAD":
 		combo = 0
 		shake = 6.0
+		if Game.mod_sudden_death and not finished:
+			_fail()
+			return
 	else:
 		combo += 1
 		max_combo = maxi(max_combo, combo)
@@ -282,11 +287,14 @@ func _rank(acc: float) -> String:
 			return "C"
 		return "D"
 
-func _draw_piece(lane: int, y: float, dim: bool = false, spin: bool = true) -> void:
+func _draw_piece(lane: int, y: float, dim: bool = false, spin: bool = true, alpha: float = 1.0) -> void:
+	if alpha <= 0.02:
+		return
 	var cells = SHAPES[lane]
 	var color: Color = LANE_COLORS[lane]
 	if dim:
 		color = color.darkened(0.6)
+	color.a *= alpha
 	
 	var w = 0
 	var h = 0
@@ -307,10 +315,10 @@ func _draw_piece(lane: int, y: float, dim: bool = false, spin: bool = true) -> v
 	
 	for c in cells:
 		var r = Rect2(Vector2(c) * CELL - Vector2(w, h) * CELL / 2.0, Vector2(CELL,CELL)).grow(-1)
-		draw_rect(r.grow(4), Color(color, 0.18))
+		draw_rect(r.grow(4), Color(color, 0.18 * alpha))
 		draw_rect(r, color)
-		draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.4)), Color(1, 1, 1, 0.28))
-		draw_rect(r, Color(1, 1, 1, 0.85), false, 2)
+		draw_rect(Rect2(r.position, Vector2(r.size.x, r.size.y * 0.4)), Color(1, 1, 1, 0.28 * alpha))
+		draw_rect(r, Color(1, 1, 1, 0.85 * alpha), false, 2)
 		
 	draw_set_transform(Vector2.ZERO)
 
@@ -394,6 +402,17 @@ func _draw() -> void:
 		
 	var white_dim = Color(1, 1, 1, 0.6)
 	draw_string(font, Vector2(0, 80), level_name, HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 36, Color("ffd166"))
+	var active_mods := []
+	if Game.mod_mirror:
+		active_mods.append("MIRROR")
+	if Game.mod_fade:
+		active_mods.append("FADE")
+	if Game.mod_sudden_death:
+		active_mods.append("SUDDEN DEATH")
+	if Game.mod_no_fail:
+		active_mods.append("NO FAIL")
+	if not active_mods.is_empty():
+		draw_string(font, Vector2(0, 114), " • ".join(active_mods), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 18, Color("ff7ab0"))
 	draw_string(font, Vector2(0, 240), "SCORE", HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 24, white_dim)
 	draw_string(font, Vector2(0, 305), str(score), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 64,Color.WHITE)
 	draw_string(font, Vector2(0, 370), "Rally: " + str(combo), HORIZONTAL_ALIGNMENT_CENTER, LEFT_X, 32, Color("ffd166"))
@@ -745,6 +764,9 @@ func _drop_hold(i: int) -> void:
 	timing_text = ""
 	last_judgement = "DROPPED"
 	judgement_timer = 0.6
+	if Game.mod_sudden_death and not finished:
+		_fail()
+		return
 	_change_health(-8.0)
 
 func _draw_note(lane: int, note: Dictionary, ghost: bool = false) -> void:
@@ -759,14 +781,18 @@ func _draw_note(lane: int, note: Dictionary, ghost: bool = false) -> void:
 	if y_tail > 760 or y_head < -40:
 		return
 	
+	var fade_a := 1.0
+	if Game.mod_fade and not ghost and y_head > JUDGE_Y - 260.0:
+		fade_a = clampf((JUDGE_Y - 70.0 - y_head) / 190.0, 0.0, 1.0)
+	
 	if note.len <= 0.0:
-		_draw_piece(lane, y_head)
+		_draw_piece(lane, y_head, dim, true, fade_a)
 		return
 	
 	var bar_color: Color = LANE_COLORS[lane]
-	bar_color.a = 0.7 if held else 0.3
+	bar_color.a = (0.7 if held else 0.3) * fade_a
 	if dim:
-		bar_color.a = 0.12
+		bar_color.a = 0.12 * fade_a
 	var y_bottom: float = minf(y_head, JUDGE_Y) if held else y_head
 	if y_bottom > y_tail:
 		draw_rect(Rect2(LEFT_X + LANE_W * lane + 30, y_tail, LANE_W - 60, y_bottom - y_tail), bar_color)
@@ -782,7 +808,7 @@ func _draw_note(lane: int, note: Dictionary, ghost: bool = false) -> void:
 			pts.append(Vector2(string_x + sin(yy * 0.15 + time * 40.0) * amp, yy))
 			yy += 6.0
 		pts.append(Vector2(string_x + sin(y_to * 0.15 + time * 40.0) * amp, y_to))
-		draw_polyline(pts, Color(1, 1, 1, 0.2 if dim else 0.9), 3.0)
+		draw_polyline(pts, Color(1, 1, 1, (0.2 if dim else 0.9) * fade_a), 3.0)
 	
 	var pieces := int(round(note.len / HOLD_BEATS))
 	for k in pieces + 1:
@@ -791,14 +817,20 @@ func _draw_note(lane: int, note: Dictionary, ghost: bool = false) -> void:
 			continue
 		if y < -40 or y > 760:
 			continue
-		_draw_piece(lane, y, dim, false)
+		var piece_a := 1.0
+		if Game.mod_fade and not ghost and y > JUDGE_Y - 260.0:
+			piece_a = clampf((JUDGE_Y - 70.0 - y) / 190.0, 0.0, 1.0)
+		_draw_piece(lane, y, dim, false, piece_a)
 		
 func _change_health(amount: float) -> void:
 	if  not Game.healthbar_enabled or finished:
 		return
 	health = clampf(health + amount, 0.0, MAX_HEALTH)
 	if health <= 0.0:
-		_fail()
+		if Game.mod_no_fail and not Game.mod_sudden_death:
+			health = 1.0
+		else:
+			_fail()
 		
 func _fail() -> void:
 	finished = true

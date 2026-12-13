@@ -77,6 +77,10 @@ var menu_stage := "sunset"
 var cover_cache := {}
 var pending_import := ""
 var record_mode := false
+var mod_mirror := false
+var mod_fade := false
+var mod_sudden_death := false
+var mod_no_fail := false
 var mobile_mode := OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 var mode_chosen := false
 var click_player : AudioStreamPlayer

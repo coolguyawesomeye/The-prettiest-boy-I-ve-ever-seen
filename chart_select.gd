@@ -13,6 +13,10 @@ var publish_option: OptionButton
 var publish_label: Label
 var status_label: Label
 var theme_btn: Button
+var mirror_btn: Button
+var fade_btn: Button
+var sd_btn: Button
+var nf_btn: Button
 var speed_btn: Button
 var preview_player: AudioStreamPlayer
 
@@ -29,7 +33,7 @@ func _ready() -> void:
 	_show_cover()
 	
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(780, 200)
+	scroll.custom_minimum_size = Vector2(780, 170)
 	box.add_child(scroll)
 	
 	list = VBoxContainer.new()
@@ -41,6 +45,27 @@ func _ready() -> void:
 	box.add_child(status_label)
 	box.add_child(Game.make_button("Record a new chart", func(): Game.start_recording(song)))
 	
+	var mods_row := HBoxContainer.new()
+	mods_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	mods_row.add_theme_constant_override("separation", 10)
+	box.add_child(mods_row)
+	
+	mirror_btn = Game.make_button("", _toggle_mod.bind("mirror"))
+	mirror_btn.custom_minimum_size = Vector2(175, 48)
+	mods_row.add_child(mirror_btn)
+	
+	fade_btn = Game.make_button("", _toggle_mod.bind("fade"))
+	fade_btn.custom_minimum_size = Vector2(165, 48)
+	mods_row.add_child(fade_btn)
+	
+	sd_btn = Game.make_button("", _toggle_mod.bind("sd"))
+	sd_btn.custom_minimum_size = Vector2(225, 48)
+	mods_row.add_child(sd_btn)
+	
+	nf_btn = Game.make_button("", _toggle_mod.bind("nf"))
+	nf_btn.custom_minimum_size = Vector2(180, 48)
+	mods_row.add_child(nf_btn)
+	_update_mod_buttons()
 	
 	var extras := HBoxContainer.new()
 	extras.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -214,6 +239,28 @@ func _cycle_theme() -> void:
 func _update_theme_btn() -> void:
 	var cur := Game.song_stage(song)
 	theme_btn.text = "Theme: " + Game.STAGE_NAMES.get(cur, cur.capitalize())
+	
+func _toggle_mod(which: String) -> void:
+	match which:
+		"mirror":
+			Game.mod_mirror = not Game.mod_mirror
+		"fade":
+			Game.mod_fade = not Game.mod_fade
+		"sd":
+			Game.mod_sudden_death = not Game.mod_sudden_death
+			if Game.mod_sudden_death:
+				Game.mod_no_fail = false
+		"nf":
+			Game.mod_no_fail = Game.mod_no_fail
+			if Game.mod_no_fail:
+				Game.mod_sudden_death = false
+	_update_mod_buttons()
+	
+func _update_mod_buttons() -> void:
+	mirror_btn.text = "Mirror: " + ("ON" if Game.mod_mirror else "OFF")
+	fade_btn.text = "Fade: " + ("ON" if Game.mod_fade else "OFF")
+	sd_btn.text = "Sudden Death: " + ("ON" if Game.mod_sudden_death else "OFF")
+	nf_btn.text = "No Fail: " + ("ON" if Game.mod_no_fail else "OFF")
 	
 func _cycle_speed() -> void:
 	var idx := Game.SPEEDS.find(Game.play_speed)
