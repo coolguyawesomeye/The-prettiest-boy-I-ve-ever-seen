@@ -8,7 +8,7 @@ func _ready() -> void:
 	
 	box.add_child(Game.make_label("Made by unc, for J", 30, Color("ffd166")))
 	box.add_child(Game.make_label(
-		"This is truly one of the games.\nDecember 27",
+		"This is truly one of the games.\nDecember 27th",
 		22, Color(1, 1, 1, 0.88)))
 		
 	var spacer := Control.new()

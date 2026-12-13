@@ -37,14 +37,6 @@ var builtin_songs := [
 		"custom": false,
 	},
 	{
-		"id": "my_song",
-		"title":"My song Title",
-		"artist": "Artist Name",
-		"audio": "res://songs/my_song.mp3",
-		"bpm": 128.0,
-		"custom": false,
-	},
-	{
 		"id": "Borderline",
 		"title": "Borderline",
 		"artist": "Tame Impala",

@@ -86,7 +86,6 @@ var bpm := 120.0
 var px_per_beat := 100.0
 var finished := false
 var overlay: CanvasLayer = null
-var hit_sound: AudioStreamPlayer
 var resuming := false
 var effects := []
 var ghosts := []
@@ -145,7 +144,6 @@ func _ready() -> void:
 	for lane in notes:
 		total_notes += lane.size()
 		
-	hit_sound = _make_sfx("res://hit.wav")
 	for k in 4:
 		pluck_sounds.append(_make_sfx("res://pluck%d.wav" % (k + 1), 0.0))
 	strum_sound = _make_sfx("res://strum.wav", -2.0)
@@ -386,7 +384,7 @@ func _draw() -> void:
 	if countdown_text != "":
 		draw_string(font, Vector2(LEFT_X, 360),countdown_text, HORIZONTAL_ALIGNMENT_CENTER, LANE_W * 4, 120, Color.WHITE)
 	if not recording and song_length > 0.0:
-		var prog := clampf($Conductor.get_playback_position() / song_length, 0.0, 1.0)
+		var prog := 1.0 if finished  else clampf($Conductor.get_playback_position() / song_length, 0.0, 1.0)
 		draw_rect(Rect2(LEFT_X + 10, 14, LANE_W * 4 - 20, 7), Color(1, 1, 1, 0.15))
 		draw_rect(Rect2(LEFT_X + 10, 14, (LANE_W * 4 - 20) * prog, 7), Color("ffd166"))
 	if judgement_timer > 0.0 and last_judgement !="":

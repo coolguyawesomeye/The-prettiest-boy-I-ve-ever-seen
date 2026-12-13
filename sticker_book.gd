@@ -17,7 +17,8 @@ class StickerBadge extends Control:
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var box := Game.make_screen(self, "Sticker Book", 46)
+	var box := Game.make_screen(self, "Sticker Book", 42)
+	box.add_theme_constant_override("separation", 10)
 	var count: int = Game.unlocked_stickers.size()
 	box.add_child(Game.make_label("%d / %d collected" % [count, STICKERS.ORDER.size()], 22, Game.CREAM))
 	
@@ -32,7 +33,7 @@ func _ready() -> void:
 		var unlocked: bool = Game.unlocked_stickers.has(id)
 		
 		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(210, 146)
+		card.custom_minimum_size = Vector2(210, 134)
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.14, 0.07, 0.24, 0.85) if unlocked else Color(0.08, 0.04, 0.14, 0.7)
 		sb.border_color = Color("ffd166") if unlocked else Color(1, 1, 1, 0.2)
